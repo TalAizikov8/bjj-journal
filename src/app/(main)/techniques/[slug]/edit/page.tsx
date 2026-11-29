@@ -6,6 +6,7 @@ import { writerContext } from "@/lib/guard";
 import { NotFoundError } from "@/lib/errors";
 import { VIDEO_TYPES } from "@/lib/constants";
 import { getSettings } from "@/lib/settings";
+import { directUploads } from "@/lib/storage";
 import { listImages, listVideos } from "@/lib/services/media";
 import { listCategories, listSystems } from "@/lib/services/taxonomy";
 import { requireVisibleTechnique, techniqueChoices, techniqueRelations, techniqueTaxonomy } from "@/lib/services/techniques";
@@ -68,7 +69,7 @@ export default async function EditTechniquePage({ params }: { params: Promise<{ 
       <section className="card stack" id="media">
         <div className="kicker">Video</div>
         <p className="help">{settings.uploadHelp}</p>
-        <Uploader techniqueId={technique.id} kind="video" label="Upload an MP4" accept="video/mp4,video/webm,.mp4,.webm" maxMb={settings.maxVideoUploadMb} extra={{ videoType: "main", title: technique.name }} />
+        <Uploader techniqueId={technique.id} kind="video" label="Upload an MP4" accept="video/mp4,video/webm,.mp4,.webm" maxMb={settings.maxVideoUploadMb} direct={directUploads()} extra={{ videoType: "main", title: technique.name }} />
         {videos.map((video) => (
           <form key={video.id} className="card stack" action={async (formData) => {
             "use server";
@@ -103,7 +104,7 @@ export default async function EditTechniquePage({ params }: { params: Promise<{ 
             </div>
           </form>
         ))}
-        <Uploader techniqueId={technique.id} kind="image" label="Upload a still or diagram" accept="image/jpeg,image/png,image/webp,image/gif" maxMb={settings.maxImageUploadMb} extra={{ alt: technique.name }} />
+        <Uploader techniqueId={technique.id} kind="image" label="Upload a still or diagram" accept="image/jpeg,image/png,image/webp,image/gif" maxMb={settings.maxImageUploadMb} direct={directUploads()} extra={{ alt: technique.name }} />
         <div className="row">
           {images.map((image) => (
             <div key={image.id} className="stack">

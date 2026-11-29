@@ -8,6 +8,7 @@ type SqlValue = string | number | bigint | null | Uint8Array;
 type DbState = {
   db?: DatabaseSync;
   ready?: boolean;
+  dirty?: boolean;
 };
 
 const globalState = globalThis as typeof globalThis & { __bjjDb?: DbState };
@@ -45,6 +46,7 @@ function migrate(db: DatabaseSync) {
     db.exec(SCHEMA_SQL);
     db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)").run(1, new Date().toISOString());
     db.exec("COMMIT");
+    markJournalDirty();
   } catch (error) {
     try {
       db.exec("ROLLBACK");
@@ -76,8 +78,39 @@ export function resetDbForTests(file: string) {
   }
   current.db = undefined;
   current.ready = false;
+  current.dirty = false;
   process.env.DATABASE_PATH = file;
   process.env.SEED_DEMO = "false";
+}
+
+export function markJournalDirty() {
+  if (process.env.JOURNAL_STORE === "blob") state().dirty = true;
+}
+
+export function journalDirty() {
+  return Boolean(state().dirty);
+}
+
+export function clearJournalDirty() {
+  state().dirty = false;
+}
+
+export function closeDb() {
+  const current = state();
+  if (current.db) {
+    try {
+      current.db.close();
+    } catch {
+      // Already closed.
+    }
+  }
+  current.db = undefined;
+  current.ready = false;
+}
+
+export function checkpointDb() {
+  const db = state().db;
+  if (db) db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
 }
 
 export function all<T>(sql: string, params: SqlValue[] = []) {
@@ -89,7 +122,9 @@ export function get<T>(sql: string, params: SqlValue[] = []) {
 }
 
 export function run(sql: string, params: SqlValue[] = []) {
-  return getDb().prepare(sql).run(...params);
+  const result = getDb().prepare(sql).run(...params);
+  markJournalDirty();
+  return result;
 }
 
 export function tx<T>(fn: () => T): T {

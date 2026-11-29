@@ -7,7 +7,8 @@ import { countOf } from "../db";
 import { slugify } from "../slug";
 import { getSettings, saveSettings } from "../settings";
 import { importPortable } from "../services/portable";
-import { retryPendingDeletions } from "../storage";
+import { persistJournal } from "../remote-journal";
+import { flushBlobDeletions, retryPendingDeletions } from "../storage";
 import {
   archiveCategory,
   archiveSystem,
@@ -93,6 +94,8 @@ export async function saveSettingsAction(formData: FormData): Promise<ActionResu
     return { ok: true, message: "Settings saved." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -104,6 +107,8 @@ export async function createSystemAction(formData: FormData): Promise<ActionResu
     return { ok: true, message: "System added." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -119,6 +124,8 @@ export async function updateSystemAction(formData: FormData): Promise<ActionResu
     return { ok: true, message: "System updated." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -130,6 +137,8 @@ export async function archiveSystemAction(id: string, archived: boolean): Promis
     return { ok: true };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -141,6 +150,8 @@ export async function deleteSystemAction(id: string): Promise<ActionResult> {
     return { ok: true, message: "System deleted." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -152,6 +163,8 @@ export async function reorderSystemsAction(ids: string[]): Promise<ActionResult>
     return { ok: true };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -168,6 +181,8 @@ export async function createCategoryAction(formData: FormData): Promise<ActionRe
     return { ok: true, message: "Category added." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -184,6 +199,8 @@ export async function updateCategoryAction(formData: FormData): Promise<ActionRe
     return { ok: true, message: "Category updated." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -195,6 +212,8 @@ export async function archiveCategoryAction(id: string, archived: boolean): Prom
     return { ok: true };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -206,6 +225,8 @@ export async function deleteCategoryAction(id: string): Promise<ActionResult> {
     return { ok: true, message: "Category deleted." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -217,6 +238,8 @@ export async function reorderCategoriesAction(ids: string[]): Promise<ActionResu
     return { ok: true };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -228,6 +251,8 @@ export async function updateTagAction(formData: FormData): Promise<ActionResult>
     return { ok: true };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -239,6 +264,8 @@ export async function deleteTagAction(id: string): Promise<ActionResult> {
     return { ok: true, message: "Tag deleted. Techniques that used it were unlinked, not deleted." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -254,6 +281,8 @@ export async function importAction(formData: FormData): Promise<ActionResult<{ i
   } catch (error) {
     if (error instanceof SyntaxError) return { ok: false, error: "That file is not valid JSON." };
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -261,8 +290,13 @@ export async function retryCleanupAction(): Promise<ActionResult> {
   try {
     const admin = await adminContext();
     const result = retryPendingDeletions(admin.id);
-    return { ok: true, message: `Cleaned ${result.deleted} of ${result.pending} pending files.` };
+    await flushBlobDeletions();
+    const left = countOf("SELECT COUNT(*) AS total FROM media_deletions WHERE status = 'pending'");
+    const deleted = Math.max(0, result.pending - left);
+    return { ok: true, message: `Cleaned ${deleted} of ${result.pending} pending files.` };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }

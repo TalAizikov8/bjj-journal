@@ -10,7 +10,7 @@ import { one } from "@/lib/query";
 export const dynamic = "force-dynamic";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  ensureAppReady();
+  await ensureAppReady();
   if (userCount() === 0) redirect("/setup");
   if (await getCurrentUser()) redirect("/dashboard");
   const settings = getSettings();

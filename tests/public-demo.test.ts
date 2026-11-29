@@ -30,18 +30,18 @@ afterEach(() => {
 });
 
 test("public demo shows the library and does not leave setup open", async () => {
-  ensureAppReady();
+  await ensureAppReady();
   expect(userCount()).toBe(1);
   expect(getSettings().browsePolicy).toBe("public");
   expect(exampleCounts().techniques).toBeGreaterThan(0);
   const admin = await authenticate("coach@example.com", "test-password-1");
   expect(admin?.role).toBe("admin");
-  ensureAppReady();
+  await ensureAppReady();
   expect(userCount()).toBe(1);
 });
 
-test("public demo refuses to boot without an administrator password", () => {
+test("public demo refuses to boot without an administrator password", async () => {
   delete process.env.DEMO_ADMIN_PASSWORD;
-  expect(() => ensureAppReady()).toThrow(/DEMO_ADMIN_PASSWORD/);
+  await expect(ensureAppReady()).rejects.toThrow(/DEMO_ADMIN_PASSWORD/);
   expect(userCount()).toBe(0);
 });

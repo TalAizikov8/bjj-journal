@@ -71,7 +71,7 @@ export function addVideo(
     description?: string;
     originalFilename: string;
     buffer?: Buffer;
-    savedFile?: { key: string; provider: "local"; size: number };
+    savedFile?: { key: string; provider: "local" | "blob"; size: number };
     detected: Extract<DetectedMedia, { kind: "video" }>;
     replaceVideoId?: string | null;
   },
@@ -195,7 +195,7 @@ export function addImage(
     altText: string;
     originalFilename: string;
     buffer?: Buffer;
-    savedFile?: { key: string; provider: "local"; size: number };
+    savedFile?: { key: string; provider: "local" | "blob"; size: number };
     detected: Extract<DetectedMedia, { kind: "image" }>;
     makeCover?: boolean;
   },

@@ -7,7 +7,7 @@ import { userCount } from "./services/users";
 import type { Actor } from "./types";
 
 export async function readerContext() {
-  ensureAppReady();
+  await ensureAppReady();
   if (userCount() === 0) redirect("/setup");
   const user = await getCurrentUser();
   const settings = getSettings();

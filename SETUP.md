@@ -40,8 +40,9 @@ Every variable is listed in `.env.example`.
 | `APP_ENV` | No | `development` or `production` |
 | `APP_TIMEZONE` | No | IANA zone for “today”. Class dates are stored as `YYYY-MM-DD` and are not shifted through UTC |
 | `DATABASE_PATH` | No | SQLite file. Default `./data/app.db` |
+| `JOURNAL_STORE` | No | Empty on your computer. `blob` on the public site shares one journal file |
 | `AUTH_SECRET` | Yes in production | Signs session cookies. In development, a secret is written to `data/.auth-secret` if this is empty |
-| `MEDIA_STORAGE_PROVIDER` | No | `local` (default) or `s3` |
+| `MEDIA_STORAGE_PROVIDER` | No | `local` (default), `blob` on the public site, or `s3` |
 | `MEDIA_LOCAL_DIR` | No | Upload folder when the provider is local |
 | `MAX_VIDEO_UPLOAD_MB` | No | Hard ceiling. Settings can choose a lower number, never a higher one |
 | `MAX_IMAGE_UPLOAD_MB` | No | Same, for images |
@@ -84,9 +85,9 @@ npm run build
 npm start
 ```
 
-Set `APP_ENV=production`, a long `AUTH_SECRET`, and a persistent `DATABASE_PATH` and `MEDIA_LOCAL_DIR`. Put the process behind HTTPS. The app sends `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy`. It does not send a strict content-security policy, because the Next.js runtime needs its own scripts.
+Set `APP_ENV=production`, a long `AUTH_SECRET`, and a persistent `DATABASE_PATH` and `MEDIA_LOCAL_DIR` when you run the server yourself. Put the process behind HTTPS. The app sends `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy`. It does not send a strict content-security policy, because the Next.js runtime needs its own scripts.
 
-SQLite on a single Node server is the right shape for one instructor. Moving to hosted Postgres or object storage is a later decision and needs credentials. Do not point this app at a serverless host that cannot keep the database file.
+On your own computer, leave `JOURNAL_STORE` empty so the journal stays in `data/`. The public site sets `JOURNAL_STORE=blob` and `MEDIA_STORAGE_PROVIDER=blob`. That keeps one shared SQLite file, and the browser sends videos straight to the private Blob store.
 
 ## A link other people can open
 
@@ -94,7 +95,7 @@ GitHub Pages only serves static files, so it cannot run this journal. The public
 
 On that host, visitors can read the published example library without an account. `DEMO_ADMIN_EMAIL` and `DEMO_ADMIN_PASSWORD` create the administrator during startup, which closes `/setup`. Those values stay in the host's environment, not in git.
 
-The public host does not have a disk that survives a restart. The example library is loaded again when a new server starts. Classes and videos you add on your own computer stay in `data/` and are not uploaded with the code. Use the local server when you are recording real classes.
+The live site keeps the journal and the videos in a private Vercel Blob store. Sign-in, techniques, classes and uploads survive a new server. The free allowance is about 1 GB for the journal and the videos together, so a few long class videos can fill it. `BLOB_READ_WRITE_TOKEN` stays in the host environment. The computer you teach from still keeps its own journal in `data/` when you use http://localhost:3000.
 
 ## Known limits
 
@@ -102,5 +103,6 @@ The public host does not have a disk that survives a restart. The example librar
 - Long notes are Markdown (headings, lists, bold, links), not a word-processor canvas.
 - “Position” is the system and category tree. There is no second position list.
 - Email notifications are not sent.
+- The public site's free store is about 1 GB for the database and videos together.
 - S3-compatible storage is a boundary only. It refuses uploads until a driver is added.
 - Playback position is remembered in the browser, not on the server.

@@ -7,7 +7,7 @@ import { globalSearch } from "@/lib/services/catalogue";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  ensureAppReady();
+  await ensureAppReady();
   const settings = getSettings();
   const user = await getCurrentUser();
   if (!user && settings.browsePolicy !== "public") {

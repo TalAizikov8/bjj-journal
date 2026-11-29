@@ -1,0 +1,134 @@
+import { BlobNotFoundError, del, get as getBlob, head } from "@vercel/blob";
+import { NextResponse } from "next/server";
+import { ensureAppReady } from "@/lib/bootstrap";
+import { get as dbGet } from "@/lib/db";
+import { PermissionError, ValidationError } from "@/lib/errors";
+import { detectMedia } from "@/lib/media-sniff";
+import { persistJournal } from "@/lib/remote-journal";
+import { imageByteLimit, videoByteLimit } from "@/lib/settings";
+import { getCurrentUser } from "@/lib/session";
+import { addImage, addVideo } from "@/lib/services/media";
+import { assertBlobMediaKey, StorageError } from "@/lib/storage";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+export async function POST(request: Request) {
+  try {
+    await ensureAppReady();
+    const user = await getCurrentUser();
+    if (!user) return NextResponse.json({ error: "Sign in to upload." }, { status: 401 });
+    if (user.role === "viewer") return NextResponse.json({ error: "Viewers cannot upload." }, { status: 403 });
+    const body = (await request.json()) as {
+      pathname?: string;
+      techniqueId?: string;
+      kind?: string;
+      filename?: string;
+      title?: string;
+      videoType?: string;
+      alt?: string;
+      stepId?: string;
+    };
+    const techniqueId = String(body.techniqueId || "");
+    if (!/^[\w-]+$/.test(techniqueId)) {
+      return NextResponse.json({ error: "Choose a technique first." }, { status: 400 });
+    }
+    let pathname = "";
+    try {
+      pathname = assertBlobMediaKey(String(body.pathname || ""));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "That file reference is not valid.";
+      return NextResponse.json({ error: message }, { status: 400 });
+    }
+    const kind = body.kind === "video" || pathname.startsWith("videos/") ? "video" : "image";
+    if (body.kind === "video" && !pathname.startsWith("videos/")) {
+      return NextResponse.json({ error: "Choose a video file for the demonstration." }, { status: 400 });
+    }
+    if (body.kind === "image" && !pathname.startsWith("images/")) {
+      return NextResponse.json({ error: "Choose an image file." }, { status: 400 });
+    }
+    const existing = existingMedia(pathname, kind);
+    if (existing) return NextResponse.json({ id: existing });
+    const size = await blobSize(pathname);
+    const limit = kind === "video" ? videoByteLimit() : imageByteLimit();
+    if (size > limit) {
+      await del(pathname).catch(() => undefined);
+      return NextResponse.json({ error: `That file is larger than the ${Math.round(limit / (1024 * 1024))} MB limit.` }, { status: 400 });
+    }
+    const header = await sniffHeader(pathname);
+    const detected = header ? detectMedia(header) : null;
+    if (!detected || (kind === "video" && detected.kind !== "video") || (kind !== "video" && detected.kind !== "image")) {
+      await del(pathname).catch(() => undefined);
+      return NextResponse.json({ error: "That file is not a recognised MP4, WebM, JPEG, PNG, WebP or GIF." }, { status: 400 });
+    }
+    const filename = String(body.filename || "upload").slice(0, 180);
+    const saved = { key: pathname, provider: "blob" as const, size };
+    const id = detected.kind === "video"
+      ? addVideo(user, {
+          techniqueId,
+          title: body.title || filename,
+          videoType: body.videoType || "main",
+          originalFilename: filename,
+          savedFile: saved,
+          detected,
+        })
+      : addImage(user, {
+          techniqueId,
+          stepId: body.stepId || null,
+          altText: body.alt || filename,
+          originalFilename: filename,
+          savedFile: saved,
+          detected,
+          makeCover: !body.stepId,
+        });
+    return NextResponse.json({ id });
+  } catch (error) {
+    const message = error instanceof ValidationError || error instanceof PermissionError || error instanceof StorageError
+      ? error.message
+      : "The upload could not be stored.";
+    console.error(JSON.stringify({ level: "error", msg: error instanceof Error ? error.message : "upload complete failed" }));
+    return NextResponse.json({ error: message }, { status: 400 });
+  } finally {
+    await persistJournal();
+  }
+}
+
+function existingMedia(pathname: string, kind: "video" | "image") {
+  if (kind === "video") {
+    return dbGet<{ id: string }>("SELECT id FROM technique_videos WHERE storage_key = ?", [pathname])?.id;
+  }
+  return dbGet<{ id: string }>("SELECT id FROM technique_media WHERE storage_key = ?", [pathname])?.id;
+}
+
+async function blobSize(pathname: string) {
+  try {
+    return (await head(pathname)).size;
+  } catch (error) {
+    if (!(error instanceof BlobNotFoundError)) throw error;
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    return (await head(pathname)).size;
+  }
+}
+
+async function sniffHeader(pathname: string) {
+  const result = await getBlob(pathname, {
+    access: "private",
+    useCache: false,
+    headers: { Range: "bytes=0-31" },
+  });
+  if (!result?.stream) return null;
+  const reader = result.stream.getReader();
+  const chunks: Buffer[] = [];
+  let got = 0;
+  try {
+    while (got < 32) {
+      const step = await reader.read();
+      if (step.done) break;
+      chunks.push(Buffer.from(step.value));
+      got += step.value.byteLength;
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+  return Buffer.concat(chunks).subarray(0, 32);
+}

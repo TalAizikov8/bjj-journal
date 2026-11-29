@@ -10,7 +10,7 @@ const body = Source_Sans_3({ subsets: ["latin"], variable: "--font-body" });
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  ensureAppReady();
+  await ensureAppReady();
   const settings = getSettings();
   return {
     title: { default: settings.siteName, template: `%s · ${settings.siteName}` },
@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  ensureAppReady();
+  await ensureAppReady();
   const settings = getSettings();
   const boot = JSON.stringify({ theme: settings.theme, accent: settings.accent, density: settings.density });
   return (

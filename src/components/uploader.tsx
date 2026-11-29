@@ -10,6 +10,7 @@ export function Uploader({
   accept,
   maxMb,
   extra,
+  direct = false,
 }: {
   techniqueId: string;
   kind: "video" | "image";
@@ -17,18 +18,58 @@ export function Uploader({
   accept: string;
   maxMb: number;
   extra?: Record<string, string>;
+  direct?: boolean;
 }) {
   const router = useRouter();
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
 
-  function send(file: File) {
+  async function send(file: File) {
     if (file.size > maxMb * 1024 * 1024) {
       setError(`That file is over the ${maxMb} MB limit.`);
       return;
     }
     setError("");
     setProgress(0);
+    if (direct) {
+      try {
+        const { upload } = await import("@vercel/blob/client");
+        const safe = file.name.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^\.+/, "").slice(0, 80) || "upload";
+        const folder = kind === "video" ? "videos" : "images";
+        const blob = await upload(`${folder}/${techniqueId}/${safe}`, file, {
+          access: "private",
+          handleUploadUrl: "/api/blob-upload",
+          multipart: file.size > 5 * 1024 * 1024,
+          clientPayload: JSON.stringify({ techniqueId, kind, filename: file.name, ...extra }),
+          onUploadProgress: (event) => setProgress(Math.round(event.percentage)),
+        });
+        const response = await fetch("/api/upload/complete", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            pathname: blob.pathname,
+            techniqueId,
+            kind,
+            filename: file.name,
+            ...extra,
+          }),
+        });
+        const body = await response.json().catch(() => ({})) as { error?: string };
+        setProgress(null);
+        if (!response.ok) {
+          setError(body.error || "The upload was rejected.");
+          return;
+        }
+        router.refresh();
+      } catch (uploadError) {
+        setProgress(null);
+        const message = uploadError instanceof Error ? uploadError.message : "";
+        setError(message.includes("client token")
+          ? "The upload did not start. Sign in again, and keep the file under the size limit."
+          : message || "The upload failed before it finished. You can try again.");
+      }
+      return;
+    }
     const data = new FormData();
     data.set("file", file);
     data.set("kind", kind);

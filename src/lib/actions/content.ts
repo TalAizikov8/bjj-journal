@@ -5,6 +5,7 @@ import { actionError } from "../action-result";
 import { adminContext, writerContext } from "../guard";
 import { getCurrentUser } from "../session";
 import { ensureAppReady } from "../bootstrap";
+import { persistJournal } from "../remote-journal";
 import { setPreference } from "../settings";
 import {
   addTechniquesToClass,
@@ -44,6 +45,8 @@ export async function saveTechniqueAction(input: unknown, techniqueId?: string):
     return { ok: true, data: saved, message: "Technique saved." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -76,6 +79,8 @@ export async function quickTechniqueAction(input: unknown): Promise<ActionResult
     return { ok: true, data: { ...saved, name: parsed.name, summary: parsed.summary } };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -87,6 +92,8 @@ export async function setTechniqueStatusAction(id: string, status: TechniqueStat
     return { ok: true, message: status === "archived" ? "Technique archived. Classes that used it still exist." : "Status updated." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -98,6 +105,8 @@ export async function bulkStatusAction(ids: string[], status: TechniqueStatus): 
     return { ok: true, message: `Updated ${ids.length} technique${ids.length === 1 ? "" : "s"}.` };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -109,6 +118,8 @@ export async function deleteTechniqueAction(id: string): Promise<ActionResult> {
     return { ok: true, message: "Technique deleted. The classes remain." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -126,6 +137,8 @@ export async function saveClassAction(input: unknown, classId?: string): Promise
     return { ok: true, data: { id }, message: "Class saved." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -140,6 +153,8 @@ export async function addToClassAction(classId: string, techniqueIds: string[]):
     return { ok: true, data: result, message };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -151,6 +166,8 @@ export async function removeFromClassAction(classId: string, techniqueId: string
     return { ok: true, message: "Removed from this class. The technique is still in the library." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -162,6 +179,8 @@ export async function reorderClassAction(classId: string, orderedIds: string[]):
     return { ok: true, message: "Teaching order saved." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -173,6 +192,8 @@ export async function classNotesAction(classId: string, techniqueId: string, not
     return { ok: true };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -184,6 +205,8 @@ export async function duplicateClassAction(id: string): Promise<ActionResult<{ i
     return { ok: true, data: { id: copyId } };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -195,6 +218,8 @@ export async function archiveClassAction(id: string, archived: boolean): Promise
     return { ok: true, message: archived ? "Class archived." : "Class restored." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -206,15 +231,21 @@ export async function deleteClassAction(id: string): Promise<ActionResult> {
     return { ok: true, message: "Class deleted. Its techniques are still in the library." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
 export async function rememberViewAction(key: string, value: string): Promise<void> {
-  ensureAppReady();
-  const user = await getCurrentUser();
-  if (!user) return;
-  if (!["classes.view", "techniques.layout", "classes.layout"].includes(key)) return;
-  setPreference(user.id, key, value);
+  try {
+    await ensureAppReady();
+    const user = await getCurrentUser();
+    if (!user) return;
+    if (!["classes.view", "techniques.layout", "classes.layout"].includes(key)) return;
+    setPreference(user.id, key, value);
+  } finally {
+    await persistJournal();
+  }
 }
 
 export async function saveViewAction(name: string, entity: string, query: string): Promise<ActionResult> {
@@ -225,6 +256,8 @@ export async function saveViewAction(name: string, entity: string, query: string
     return { ok: true, message: "View saved." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -236,6 +269,8 @@ export async function deleteViewAction(id: string): Promise<ActionResult> {
     return { ok: true };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -257,6 +292,8 @@ export async function updateVideoAction(input: {
     return { ok: true, message: "Video details saved." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -268,6 +305,8 @@ export async function deleteVideoAction(id: string): Promise<ActionResult> {
     return { ok: true, message: "Video removed." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -279,6 +318,8 @@ export async function deleteImageAction(id: string): Promise<ActionResult> {
     return { ok: true };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -290,6 +331,8 @@ export async function setCoverAction(techniqueId: string, imageId: string | null
     return { ok: true };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -301,6 +344,8 @@ export async function loadExamplesAction(): Promise<ActionResult> {
     return { ok: true, message: result.loaded ? "Example library loaded. It is labeled Example." : "Examples are already loaded." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -312,5 +357,7 @@ export async function clearExamplesAction(): Promise<ActionResult> {
     return { ok: true, message: "Example classes and techniques were removed. Your own records were kept." };
   } catch (error) {
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }

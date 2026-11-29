@@ -6,8 +6,8 @@ import { userCount } from "@/lib/services/users";
 
 export const dynamic = "force-dynamic";
 
-export default function SetupPage() {
-  ensureAppReady();
+export default async function SetupPage() {
+  await ensureAppReady();
   if (userCount() > 0) redirect("/login");
   const settings = getSettings();
   return (

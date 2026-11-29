@@ -6,7 +6,7 @@ import { exportPortable } from "@/lib/services/portable";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  ensureAppReady();
+  await ensureAppReady();
   const user = await getCurrentUser();
   if (!user || user.role !== "admin") {
     return NextResponse.json({ error: "Only an administrator can export the journal." }, { status: 403 });

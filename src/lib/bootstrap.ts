@@ -7,11 +7,14 @@ import { seedTaxonomyIfEmpty } from "./services/taxonomy";
 import { userCount } from "./services/users";
 import { newId, nowIso } from "./slug";
 
-export function ensureAppReady() {
+export async function ensureAppReady() {
+  const { persistJournal, pullJournal } = await import("./remote-journal");
+  await pullJournal();
   getDb();
   seedTaxonomyIfEmpty();
   loadExamplesIfNeeded();
   ensurePublicDemo();
+  await persistJournal();
 }
 
 // A public host has no setup conversation. Visitors can read published notes,

@@ -175,6 +175,13 @@ export function markSeedRun(key: string) {
 
 export function storageStatus() {
   const provider = process.env.MEDIA_STORAGE_PROVIDER || "local";
+  if (provider === "blob") {
+    return {
+      provider: "blob" as const,
+      ready: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
+      detail: "Files are stored in the private Vercel Blob store shared by the live site. The free allowance is 1 GB for the journal and the videos together.",
+    };
+  }
   if (provider === "local") {
     return {
       provider: "local" as const,

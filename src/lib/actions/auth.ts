@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { actionError } from "../action-result";
 import { safeNext, writerContext } from "../guard";
 import { ensureAppReady } from "../bootstrap";
+import { persistJournal } from "../remote-journal";
 import { allowAttempt } from "../rate-limit";
 import { createSession, destroySession } from "../session";
 import { accountSchema, newUserSchema, passwordSchema, setupSchema } from "../validators";
@@ -21,7 +22,7 @@ import type { Role } from "../types";
 
 export async function setupAction(_state: ActionResult | null, formData: FormData): Promise<ActionResult> {
   try {
-    ensureAppReady();
+    await ensureAppReady();
     if (userCount() > 0) redirect("/login");
     const parsed = setupSchema.parse({
       name: formData.get("name"),
@@ -33,13 +34,15 @@ export async function setupAction(_state: ActionResult | null, formData: FormDat
   } catch (error) {
     if (typeof error === "object" && error && "digest" in error) throw error;
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
   redirect("/dashboard");
 }
 
 export async function loginAction(_state: ActionResult | null, formData: FormData): Promise<ActionResult> {
   try {
-    ensureAppReady();
+    await ensureAppReady();
     if (userCount() === 0) redirect("/setup");
     const email = String(formData.get("email") || "");
     const password = String(formData.get("password") || "");
@@ -54,11 +57,18 @@ export async function loginAction(_state: ActionResult | null, formData: FormDat
   } catch (error) {
     if (typeof error === "object" && error && "digest" in error) throw error;
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
 export async function logoutAction() {
-  await destroySession();
+  try {
+    await ensureAppReady();
+    await destroySession();
+  } finally {
+    await persistJournal();
+  }
   redirect("/login");
 }
 
@@ -74,6 +84,8 @@ export async function updateAccountAction(_state: ActionResult | null, formData:
   } catch (error) {
     if (typeof error === "object" && error && "digest" in error) throw error;
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -91,6 +103,8 @@ export async function changePasswordAction(_state: ActionResult | null, formData
   } catch (error) {
     if (typeof error === "object" && error && "digest" in error) throw error;
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
@@ -109,14 +123,20 @@ export async function createUserAction(_state: ActionResult | null, formData: Fo
   } catch (error) {
     if (typeof error === "object" && error && "digest" in error) throw error;
     return actionError(error);
+  } finally {
+    await persistJournal();
   }
 }
 
 export async function updateAccessAction(formData: FormData): Promise<void> {
-  const { adminContext } = await import("../guard");
-  const admin = await adminContext();
-  const userId = String(formData.get("userId") || "");
-  const role = String(formData.get("role") || "viewer") as Role;
-  const active = formData.get("active") === "1";
-  await updateUserAccess(admin, userId, { role, active });
+  try {
+    const { adminContext } = await import("../guard");
+    const admin = await adminContext();
+    const userId = String(formData.get("userId") || "");
+    const role = String(formData.get("role") || "viewer") as Role;
+    const active = formData.get("active") === "1";
+    await updateUserAccess(admin, userId, { role, active });
+  } finally {
+    await persistJournal();
+  }
 }

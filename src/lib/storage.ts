@@ -1,8 +1,11 @@
 import fs from "fs";
 import path from "path";
+import { BlobNotFoundError, del, put } from "@vercel/blob";
 import { audit } from "./audit";
 import { all, run } from "./db";
 import { newId, nowIso } from "./slug";
+
+export type StoredFile = { key: string; provider: "local" | "blob"; size: number };
 
 export class StorageError extends Error {
   constructor(message: string) {
@@ -22,6 +25,12 @@ export function storageRoot() {
 export function assertStorageReady() {
   const provider = storageProvider();
   if (provider === "local") return;
+  if (provider === "blob") {
+    if (!process.env.BLOB_READ_WRITE_TOKEN) {
+      throw new StorageError("Video storage is not configured. The file was not saved.");
+    }
+    return;
+  }
   if (provider === "s3") {
     throw new StorageError(
       "S3 storage is selected, but this server is not uploading to a bucket. The file was not saved on local disk instead. Set MEDIA_STORAGE_PROVIDER=local, or follow SETUP.md before sending real footage to cloud storage.",
@@ -54,6 +63,9 @@ function newKey(folder: "videos" | "images", extension: string) {
 
 export function saveBuffer(buffer: Buffer, extension: string, folder: "videos" | "images") {
   assertStorageReady();
+  if (storageProvider() === "blob") {
+    throw new StorageError("Send this file directly to storage. The server did not keep a copy.");
+  }
   const key = newKey(folder, extension);
   const full = safeJoin(storageRoot(), key);
   fs.mkdirSync(path.dirname(full), { recursive: true });
@@ -61,13 +73,36 @@ export function saveBuffer(buffer: Buffer, extension: string, folder: "videos" |
   return { key, provider: "local" as const, size: buffer.length };
 }
 
-export function saveLocalFile(sourcePath: string, extension: string, folder: "videos" | "images") {
+export async function saveLocalFile(sourcePath: string, extension: string, folder: "videos" | "images"): Promise<StoredFile> {
   assertStorageReady();
   const key = newKey(folder, extension);
+  if (storageProvider() === "blob") {
+    const body = fs.readFileSync(sourcePath);
+    await put(key, body, { access: "private", addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 60 * 60 });
+    return { key, provider: "blob", size: body.length };
+  }
   const full = safeJoin(storageRoot(), key);
   fs.mkdirSync(path.dirname(full), { recursive: true });
   fs.copyFileSync(sourcePath, full);
-  return { key, provider: "local" as const, size: fs.statSync(full).size };
+  return { key, provider: "local", size: fs.statSync(full).size };
+}
+
+export function directUploads() {
+  return storageProvider() === "blob";
+}
+
+export function assertBlobMediaKey(key: string) {
+  const normalized = key.replace(/\\/g, "/");
+  if (!normalized || normalized.length > 240 || normalized.startsWith("/") || normalized.includes("..") || normalized.includes("//")) {
+    throw new StorageError("That file reference is not valid.");
+  }
+  if (!(normalized.startsWith("videos/") || normalized.startsWith("images/"))) {
+    throw new StorageError("That file reference is not valid.");
+  }
+  if (normalized.split("/").some((part) => !part || part === "." || part === "..")) {
+    throw new StorageError("That file reference is not valid.");
+  }
+  return normalized;
 }
 
 export function fileInfo(key: string) {
@@ -93,6 +128,7 @@ export function cleanupDeletion(id: string, actorId: string | null) {
   )[0];
   if (!row) return false;
   try {
+    if (row.storage_provider === "blob") return false;
     if (row.storage_provider !== "local") {
       throw new StorageError("This file is not on local disk, so it was left in the cleanup queue.");
     }
@@ -115,6 +151,25 @@ export function retryPendingDeletions(actorId: string | null) {
     if (cleanupDeletion(row.id, actorId)) deleted += 1;
   }
   return { pending: pending.length, deleted };
+}
+
+export async function flushBlobDeletions() {
+  const pending = all<{ id: string; storage_key: string }>(
+    "SELECT id, storage_key FROM media_deletions WHERE status = 'pending' AND storage_provider = 'blob'",
+  );
+  for (const row of pending) {
+    try {
+      await del(row.storage_key);
+      run("UPDATE media_deletions SET status = 'deleted', deleted_at = ?, error = '' WHERE id = ?", [nowIso(), row.id]);
+    } catch (error) {
+      if (error instanceof BlobNotFoundError) {
+        run("UPDATE media_deletions SET status = 'deleted', deleted_at = ?, error = '' WHERE id = ?", [nowIso(), row.id]);
+        continue;
+      }
+      const message = error instanceof Error ? error.message : "Cleanup failed";
+      run("UPDATE media_deletions SET error = ? WHERE id = ?", [message, row.id]);
+    }
+  }
 }
 
 export function listPendingDeletions() {

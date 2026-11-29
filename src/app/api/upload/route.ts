@@ -9,6 +9,7 @@ import { detectMedia } from "@/lib/media-sniff";
 import { imageByteLimit, videoByteLimit } from "@/lib/settings";
 import { getCurrentUser } from "@/lib/session";
 import { addImage, addVideo } from "@/lib/services/media";
+import { persistJournal } from "@/lib/remote-journal";
 import { saveLocalFile } from "@/lib/storage";
 import { StorageError } from "@/lib/storage";
 import { PermissionError, ValidationError } from "@/lib/errors";
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  ensureAppReady();
+  await ensureAppReady();
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Sign in to upload." }, { status: 401 });
   if (user.role === "viewer") return NextResponse.json({ error: "Viewers cannot upload." }, { status: 403 });
@@ -75,7 +76,7 @@ export async function POST(request: Request) {
       fs.rmSync(tmp, { force: true });
       return NextResponse.json({ error: "Choose a technique first." }, { status: 400 });
     }
-    const saved = saveLocalFile(tmp, detected.extension, detected.kind === "video" ? "videos" : "images");
+    const saved = await saveLocalFile(tmp, detected.extension, detected.kind === "video" ? "videos" : "images");
     fs.rmSync(tmp, { force: true });
     if (detected.kind === "video") {
       const id = addVideo(user, {
@@ -105,5 +106,7 @@ export async function POST(request: Request) {
       : "The upload could not be stored.";
     console.error(JSON.stringify({ level: "error", msg: error instanceof Error ? error.message : "upload failed" }));
     return NextResponse.json({ error: message }, { status: 400 });
+  } finally {
+    await persistJournal();
   }
 }
