@@ -1,0 +1,34 @@
+{
+  "name": "bjj-journal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A BJJ teaching journal: one technique library, reused by every class, system and video.",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "busboy": "^1.6.0",
+    "next": "^15.5.6",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/busboy": "^1.5.4",
+    "@types/node": "^24.10.0",
+    "@types/react": "^19.1.12",
+    "@types/react-dom": "^19.1.9",
+    "eslint": "^9.39.1",
+    "eslint-config-next": "^15.5.6",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

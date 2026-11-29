@@ -1,0 +1,119 @@
+import fs from "fs";
+import path from "path";
+import { DatabaseSync } from "node:sqlite";
+import { SCHEMA_SQL } from "./schema";
+
+type SqlValue = string | number | bigint | null | Uint8Array;
+
+type DbState = {
+  db?: DatabaseSync;
+  ready?: boolean;
+};
+
+const globalState = globalThis as typeof globalThis & { __bjjDb?: DbState };
+
+function state() {
+  if (!globalState.__bjjDb) globalState.__bjjDb = {};
+  return globalState.__bjjDb;
+}
+
+export function databaseFile() {
+  return path.resolve(process.env.DATABASE_PATH || path.join(process.cwd(), "data", "app.db"));
+}
+
+function openFile() {
+  const file = databaseFile();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const db = new DatabaseSync(file);
+  db.exec("PRAGMA foreign_keys = ON");
+  db.exec("PRAGMA journal_mode = WAL");
+  db.exec("PRAGMA busy_timeout = 5000");
+  return db;
+}
+
+function migrate(db: DatabaseSync) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      version INTEGER PRIMARY KEY,
+      applied_at TEXT NOT NULL
+    )
+  `);
+  const current = db.prepare("SELECT COALESCE(MAX(version), 0) AS version FROM schema_migrations").get() as { version: number };
+  if (current.version >= 1) return;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.exec(SCHEMA_SQL);
+    db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)").run(1, new Date().toISOString());
+    db.exec("COMMIT");
+  } catch (error) {
+    try {
+      db.exec("ROLLBACK");
+    } catch {
+      // The transaction may already be closed.
+    }
+    throw error;
+  }
+}
+
+export function getDb() {
+  const current = state();
+  if (!current.db) current.db = openFile();
+  if (!current.ready) {
+    migrate(current.db);
+    current.ready = true;
+  }
+  return current.db;
+}
+
+export function resetDbForTests(file: string) {
+  const current = state();
+  if (current.db) {
+    try {
+      current.db.close();
+    } catch {
+      // Already closed.
+    }
+  }
+  current.db = undefined;
+  current.ready = false;
+  process.env.DATABASE_PATH = file;
+  process.env.SEED_DEMO = "false";
+}
+
+export function all<T>(sql: string, params: SqlValue[] = []) {
+  return getDb().prepare(sql).all(...params) as T[];
+}
+
+export function get<T>(sql: string, params: SqlValue[] = []) {
+  return getDb().prepare(sql).get(...params) as T | undefined;
+}
+
+export function run(sql: string, params: SqlValue[] = []) {
+  return getDb().prepare(sql).run(...params);
+}
+
+export function tx<T>(fn: () => T): T {
+  const db = getDb();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = fn();
+    db.exec("COMMIT");
+    return result;
+  } catch (error) {
+    try {
+      db.exec("ROLLBACK");
+    } catch {
+      // Ignore a rollback of an already closed transaction.
+    }
+    throw error;
+  }
+}
+
+export function placeholders(count: number) {
+  return Array.from({ length: count }, () => "?").join(", ");
+}
+
+export function countOf(sql: string, params: SqlValue[] = []) {
+  const row = get<{ total: number }>(sql, params);
+  return Number(row?.total ?? 0);
+}

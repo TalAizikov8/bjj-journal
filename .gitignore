@@ -1,0 +1,15 @@
+node_modules
+.next
+out
+coverage
+data/*.db
+data/*.db-*
+data/*.db-wal
+data/*.db-shm
+data/uploads
+data/.auth-secret
+.env
+.env.local
+.vercel
+*.log
+tsconfig.tsbuildinfo

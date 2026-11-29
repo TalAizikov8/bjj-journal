@@ -1,0 +1,264 @@
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { saveClassAction } from "@/lib/actions/content";
+import type { LabeledValue } from "@/lib/types";
+import { TechniquePicker, type PickedTechnique } from "./technique-picker";
+
+type Person = { id: string; name: string };
+
+export type ClassDraft = {
+  title: string;
+  classDate: string;
+  startTime: string;
+  endTime: string;
+  classType: string;
+  status: "planned" | "completed" | "cancelled";
+  description: string;
+  objectives: string;
+  notes: string;
+  warmupNotes: string;
+  reflections: string;
+  instructors: { userId: string | null; label: string }[];
+  techniques: PickedTechnique[];
+};
+
+export function ClassForm({
+  mode,
+  classId,
+  initial,
+  classTypes,
+  users,
+  systems,
+  categories,
+  tags,
+  giOptions,
+  techniqueTypes,
+  difficulties,
+  duration,
+}: {
+  mode: "create" | "edit";
+  classId?: string;
+  initial: ClassDraft;
+  classTypes: LabeledValue[];
+  users: Person[];
+  systems: { id: string; name: string }[];
+  categories: { id: string; name: string; systemId: string }[];
+  tags: { id: string; name: string }[];
+  giOptions: LabeledValue[];
+  techniqueTypes: LabeledValue[];
+  difficulties: LabeledValue[];
+  duration: number;
+}) {
+  const router = useRouter();
+  const [draft, setDraft] = useState(initial);
+  const [picker, setPicker] = useState(false);
+  const [error, setError] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    const onLeave = (event: BeforeUnloadEvent) => {
+      if (!dirty) return;
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", onLeave);
+    return () => window.removeEventListener("beforeunload", onLeave);
+  }, [dirty]);
+
+  function update<K extends keyof ClassDraft>(key: K, value: ClassDraft[K]) {
+    setDirty(true);
+    setDraft((current) => ({ ...current, [key]: value }));
+  }
+
+  function move(index: number, direction: -1 | 1) {
+    const next = [...draft.techniques];
+    const target = index + direction;
+    if (target < 0 || target >= next.length) return;
+    const [item] = next.splice(index, 1);
+    next.splice(target, 0, item);
+    update("techniques", next);
+  }
+
+  return (
+    <form
+      className="stack"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setError("");
+        startTransition(async () => {
+          const result = await saveClassAction(
+            {
+              ...draft,
+              startTime: draft.startTime || null,
+              endTime: draft.endTime || null,
+              techniques: draft.techniques.map((item) => ({ techniqueId: item.techniqueId, notes: item.notes })),
+            },
+            classId,
+          );
+          if (!result.ok) {
+            setError(result.error || "Could not save the class.");
+            return;
+          }
+          setDirty(false);
+          router.push(`/classes/${result.data?.id}`);
+          router.refresh();
+        });
+      }}
+    >
+      <div className="form-grid">
+        <label className="field" style={{ gridColumn: "1 / -1" }}>
+          <span>Title</span>
+          <input className="input" value={draft.title} onChange={(event) => update("title", event.target.value)} required />
+        </label>
+        <label className="field">
+          <span>Date</span>
+          <input className="input" type="date" value={draft.classDate} onChange={(event) => update("classDate", event.target.value)} required />
+        </label>
+        <label className="field">
+          <span>Class type</span>
+          <select className="select" value={draft.classType} onChange={(event) => update("classType", event.target.value)}>
+            {classTypes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+        </label>
+        <label className="field">
+          <span>Start</span>
+          <input className="input" type="time" value={draft.startTime} onChange={(event) => {
+            const start = event.target.value;
+            update("startTime", start);
+            if (start && !draft.endTime) {
+              const [h, m] = start.split(":").map(Number);
+              const total = h * 60 + m + duration;
+              const end = `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+              setDraft((current) => ({ ...current, startTime: start, endTime: end }));
+            }
+          }} />
+        </label>
+        <label className="field">
+          <span>End</span>
+          <input className="input" type="time" value={draft.endTime} onChange={(event) => update("endTime", event.target.value)} />
+        </label>
+        <label className="field">
+          <span>Status</span>
+          <select className="select" value={draft.status} onChange={(event) => update("status", event.target.value as ClassDraft["status"])}>
+            <option value="planned">Planned</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </label>
+        <label className="field">
+          <span>Instructor</span>
+          <select
+            className="select"
+            value={draft.instructors[0]?.userId || ""}
+            onChange={(event) => {
+              const person = users.find((item) => item.id === event.target.value);
+              update("instructors", person ? [{ userId: person.id, label: person.name }] : []);
+            }}
+          >
+            <option value="">No account selected</option>
+            {users.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+          </select>
+        </label>
+      </div>
+      <label className="field">
+        <span>Guest instructor name</span>
+        <input
+          className="input"
+          placeholder="Optional, if they do not have an account"
+          value={draft.instructors.find((item) => !item.userId)?.label || ""}
+          onChange={(event) => {
+            const guests = event.target.value.trim();
+            const account = draft.instructors.filter((item) => item.userId);
+            update("instructors", guests ? [...account, { userId: null, label: guests }] : account);
+          }}
+        />
+      </label>
+
+      <section className="card stack">
+        <div className="spread">
+          <div>
+            <div className="kicker">Teaching order</div>
+            <h2>Techniques in this class</h2>
+          </div>
+          <button className="btn btn-primary" type="button" onClick={() => setPicker(true)}>Choose from library</button>
+        </div>
+        {draft.techniques.length === 0 ? (
+          <div className="empty">
+            <p>No techniques yet. Pick existing ones from the shared library, or create a missing one without leaving this class.</p>
+          </div>
+        ) : (
+          draft.techniques.map((item, index) => (
+            <div key={item.techniqueId} className="card" draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", String(index))} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+              const from = Number(event.dataTransfer.getData("text/plain"));
+              if (Number.isNaN(from) || from === index) return;
+              const next = [...draft.techniques];
+              const [moved] = next.splice(from, 1);
+              next.splice(index, 0, moved);
+              update("techniques", next);
+            }}>
+              <div className="spread">
+                <strong>{index + 1}. {item.name}</strong>
+                <div className="row">
+                  <button className="btn btn-ghost btn-small" type="button" onClick={() => move(index, -1)} aria-label={`Move ${item.name} up`}>Up</button>
+                  <button className="btn btn-ghost btn-small" type="button" onClick={() => move(index, 1)} aria-label={`Move ${item.name} down`}>Down</button>
+                  <button className="btn btn-ghost btn-small" type="button" onClick={() => update("techniques", draft.techniques.filter((row) => row.techniqueId !== item.techniqueId))}>Remove</button>
+                </div>
+              </div>
+              <p className="meta">{item.systemName}</p>
+              <label className="field">
+                <span>Note for this class only</span>
+                <textarea className="textarea" value={item.notes} onChange={(event) => {
+                  const techniques = draft.techniques.map((row) => row.techniqueId === item.techniqueId ? { ...row, notes: event.target.value } : row);
+                  update("techniques", techniques);
+                }} placeholder="What to emphasise this time. This does not change the technique page." />
+              </label>
+            </div>
+          ))
+        )}
+      </section>
+
+      <label className="field">
+        <span>What this class is for</span>
+        <textarea className="textarea" value={draft.description} onChange={(event) => update("description", event.target.value)} />
+      </label>
+      <label className="field">
+        <span>Objectives</span>
+        <textarea className="textarea" value={draft.objectives} onChange={(event) => update("objectives", event.target.value)} />
+      </label>
+      <label className="field">
+        <span>Warm-up</span>
+        <textarea className="textarea" value={draft.warmupNotes} onChange={(event) => update("warmupNotes", event.target.value)} />
+      </label>
+      <label className="field">
+        <span>Private notes</span>
+        <textarea className="textarea" value={draft.notes} onChange={(event) => update("notes", event.target.value)} />
+        <span className="help">Visible to instructors, not to viewers.</span>
+      </label>
+      <label className="field">
+        <span>After class</span>
+        <textarea className="textarea" value={draft.reflections} onChange={(event) => update("reflections", event.target.value)} />
+      </label>
+      {error ? <p className="form-error">{error}</p> : null}
+      <div className="row">
+        <button className="btn btn-primary" disabled={pending} type="submit">{pending ? "Saving…" : mode === "create" ? "Save class" : "Save changes"}</button>
+      </div>
+      <TechniquePicker
+        open={picker}
+        already={draft.techniques.map((item) => item.techniqueId)}
+        systems={systems}
+        categories={categories}
+        tags={tags}
+        giOptions={giOptions}
+        techniqueTypes={techniqueTypes}
+        difficulties={difficulties}
+        onClose={() => setPicker(false)}
+        onApply={(items) => {
+          const known = new Set(draft.techniques.map((item) => item.techniqueId));
+          update("techniques", [...draft.techniques, ...items.filter((item) => !known.has(item.techniqueId))]);
+        }}
+      />
+    </form>
+  );
+}
