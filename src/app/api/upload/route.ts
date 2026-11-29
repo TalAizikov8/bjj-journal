@@ -34,12 +34,17 @@ export async function POST(request: Request) {
   try {
     await new Promise<void>((resolve, reject) => {
       const parser = Busboy({ headers: { "content-type": contentType }, limits: { files: 1, fileSize: Math.max(videoByteLimit(), imageByteLimit()) } });
+      let fileFinished = Promise.resolve();
       parser.on("field", (name, value) => {
         fields[name] = value;
       });
       parser.on("file", (_name, stream, info) => {
         filename = info.filename || "upload";
         const out = fs.createWriteStream(tmp);
+        fileFinished = new Promise((resolveWrite, rejectWrite) => {
+          out.on("finish", resolveWrite);
+          out.on("error", rejectWrite);
+        });
         stream.on("data", (chunk: Buffer) => {
           if (header.length < 32) header = Buffer.concat([header, chunk]).subarray(0, 32);
         });
@@ -47,11 +52,11 @@ export async function POST(request: Request) {
           limited = true;
         });
         stream.pipe(out);
-        out.on("finish", () => undefined);
-        out.on("error", reject);
       });
       parser.on("error", reject);
-      parser.on("close", () => resolve());
+      parser.on("close", () => {
+        fileFinished.then(() => resolve(), reject);
+      });
       Readable.fromWeb(request.body as import("stream/web").ReadableStream).pipe(parser);
     });
     if (limited) {
@@ -75,6 +80,10 @@ export async function POST(request: Request) {
     if (!fields.techniqueId) {
       fs.rmSync(tmp, { force: true });
       return NextResponse.json({ error: "Choose a technique first." }, { status: 400 });
+    }
+    if (!fs.existsSync(tmp) || fs.statSync(tmp).size === 0) {
+      fs.rmSync(tmp, { force: true });
+      return NextResponse.json({ error: "That file was empty." }, { status: 400 });
     }
     const saved = await saveLocalFile(tmp, detected.extension, detected.kind === "video" ? "videos" : "images");
     fs.rmSync(tmp, { force: true });
