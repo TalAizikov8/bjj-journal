@@ -4,7 +4,7 @@
   "private": true,
   "description": "A BJJ teaching journal: one technique library, reused by every class, system and video.",
   "engines": {
-    "node": "24.x"
+    "node": "22.x"
   },
   "scripts": {
     "dev": "next dev",
