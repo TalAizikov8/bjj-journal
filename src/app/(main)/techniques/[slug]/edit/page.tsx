@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { TechniqueForm } from "@/components/technique-form";
 import { Uploader } from "@/components/uploader";
+import { VideoFramePicker } from "@/components/video-frame-picker";
 import { deleteImageAction, deleteVideoAction, setCoverAction, updateVideoAction } from "@/lib/actions/content";
 import { writerContext } from "@/lib/guard";
 import { NotFoundError } from "@/lib/errors";
@@ -69,9 +70,23 @@ export default async function EditTechniquePage({ params }: { params: Promise<{ 
       <section className="card stack" id="media">
         <div className="kicker">Video</div>
         <p className="help">{settings.uploadHelp}</p>
-        <Uploader techniqueId={technique.id} kind="video" label="Upload an MP4" accept="video/mp4,video/webm,.mp4,.webm" maxMb={settings.maxVideoUploadMb} direct={directUploads()} extra={{ videoType: "main", title: technique.name }} />
-        {videos.map((video) => (
-          <form key={video.id} className="card stack" action={async (formData) => {
+        <Uploader techniqueId={technique.id} kind="video" label="Upload an MP4 or WebM" accept="video/mp4,video/webm,.mp4,.webm" maxMb={settings.maxVideoUploadMb} direct={directUploads()} captureStill={!technique.coverMediaId} extra={{ videoType: "main", title: technique.name }} />
+        <p className="help">The library uses a frame from the video as its still. Scrub to the moment you want, then use that frame.</p>
+        {technique.coverMediaId ? (
+          <div className="row">
+            <img src={`/api/media/images/${technique.coverMediaId}`} alt="" style={{ width: 220, borderRadius: 12 }} />
+            <p className="meta">This is the still shown in the library.</p>
+          </div>
+        ) : videos.length ? <p className="meta">No still yet. A frame is taken from the video when it can be read.</p> : null}
+        {videos.map((video, index) => (
+          <div key={video.id} className="card stack">
+            <VideoFramePicker
+              src={`/api/media/videos/${video.id}`}
+              techniqueId={technique.id}
+              alt={video.title || technique.name}
+              autoGrab={!technique.coverMediaId && index === 0}
+            />
+          <form className="stack" action={async (formData) => {
             "use server";
             const notes = String(formData.get("notes") || "").split("\n").map((line) => {
               const match = /^(\d+):(\d+)\s+(.+)$/.exec(line.trim());
@@ -87,7 +102,6 @@ export default async function EditTechniquePage({ params }: { params: Promise<{ 
               isPrimary: formData.get("primary") === "1",
             });
           }}>
-            <video src={`/api/media/videos/${video.id}`} controls preload="metadata" />
             <label className="field"><span>Title</span><input className="input" name="title" defaultValue={video.title} /></label>
             <label className="field"><span>Label</span>
               <select className="select" name="videoType" defaultValue={video.video_type}>
@@ -103,13 +117,15 @@ export default async function EditTechniquePage({ params }: { params: Promise<{ 
               <button className="btn btn-ghost btn-small" formAction={async () => { "use server"; await deleteVideoAction(video.id); }} type="submit">Remove video</button>
             </div>
           </form>
+          </div>
         ))}
         <Uploader techniqueId={technique.id} kind="image" label="Upload a still or diagram" accept="image/jpeg,image/png,image/webp,image/gif" maxMb={settings.maxImageUploadMb} direct={directUploads()} extra={{ alt: technique.name }} />
         <div className="row">
           {images.map((image) => (
             <div key={image.id} className="stack">
               <img src={`/api/media/images/${image.id}`} alt={image.alt_text} style={{ width: 180, borderRadius: 12 }} />
-              <form action={async () => { "use server"; await setCoverAction(technique.id, image.id); }}><button className="btn btn-small" type="submit">Use as cover</button></form>
+              <p className="meta">{image.media_type === "video_still" ? "Still from the video" : "Uploaded image"}{technique.coverMediaId === image.id ? " · library still" : ""}</p>
+              {technique.coverMediaId === image.id ? null : <form action={async () => { "use server"; await setCoverAction(technique.id, image.id); }}><button className="btn btn-small" type="submit">Use as cover</button></form>}
               <form action={async () => { "use server"; await deleteImageAction(image.id); }}><button className="btn btn-ghost btn-small" type="submit">Remove</button></form>
             </div>
           ))}

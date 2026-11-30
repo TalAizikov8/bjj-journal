@@ -98,6 +98,8 @@ export async function POST(request: Request) {
       });
       return NextResponse.json({ id });
     }
+    const videoStill = fields.videoStill === "1";
+    const coverIfEmpty = videoStill && fields.coverMode === "if-empty";
     const id = addImage(user, {
       techniqueId: fields.techniqueId,
       stepId: fields.stepId || null,
@@ -105,7 +107,9 @@ export async function POST(request: Request) {
       originalFilename: filename,
       savedFile: saved,
       detected,
-      makeCover: !fields.stepId,
+      mediaType: videoStill ? "video_still" : "image",
+      makeCover: videoStill ? !coverIfEmpty : !fields.stepId,
+      coverIfEmpty,
     });
     return NextResponse.json({ id });
   } catch (error) {

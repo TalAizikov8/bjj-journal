@@ -54,10 +54,11 @@ export function listImages(techniqueId: string) {
     step_id: string | null;
     alt_text: string;
     mime_type: string;
+    media_type: string;
     file_size: number;
     sort_order: number;
   }>(
-    "SELECT id, step_id, alt_text, mime_type, file_size, sort_order FROM technique_media WHERE technique_id = ? ORDER BY sort_order, created_at",
+    "SELECT id, step_id, alt_text, mime_type, media_type, file_size, sort_order FROM technique_media WHERE technique_id = ? ORDER BY sort_order, created_at",
     [techniqueId],
   );
 }
@@ -198,6 +199,9 @@ export function addImage(
     savedFile?: { key: string; provider: "local" | "blob"; size: number };
     detected: Extract<DetectedMedia, { kind: "image" }>;
     makeCover?: boolean;
+    /** Save the image only when the technique has no library still yet. */
+    coverIfEmpty?: boolean;
+    mediaType?: "image" | "video_still";
   },
 ) {
   assertWrite(actor);
@@ -206,19 +210,28 @@ export function addImage(
   if (size > imageByteLimit()) {
     throw new ValidationError(`That image is larger than the ${Math.round(imageByteLimit() / (1024 * 1024))} MB limit.`);
   }
+  const mediaType = input.mediaType === "video_still" ? "video_still" : "image";
   const saved = input.savedFile ?? (input.buffer ? saveBuffer(input.buffer, input.detected.extension, "images") : null);
   if (!saved) throw new ValidationError("No image file was received.");
+  if (input.coverIfEmpty && !input.makeCover) {
+    const existing = get<{ cover_media_id: string | null }>("SELECT cover_media_id FROM techniques WHERE id = ?", [input.techniqueId]);
+    if (existing?.cover_media_id) {
+      queueDeletion(saved.provider, saved.key, actor.id);
+      return existing.cover_media_id;
+    }
+  }
   try {
-    return tx(() => {
+    const removed = tx(() => {
       const id = newId("img");
       const sort = get<{ max_order: number | null }>("SELECT MAX(sort_order) AS max_order FROM technique_media WHERE technique_id = ?", [input.techniqueId]);
       run(
         `INSERT INTO technique_media (id, technique_id, step_id, media_type, storage_provider, storage_key, alt_text, mime_type, file_size, sort_order, created_at)
-         VALUES (?, ?, ?, 'image', ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           input.techniqueId,
           input.stepId || null,
+          mediaType,
           saved.provider,
           saved.key,
           input.altText.trim(),
@@ -228,10 +241,25 @@ export function addImage(
           nowIso(),
         ],
       );
-      if (input.makeCover) run("UPDATE techniques SET cover_media_id = ?, updated_at = ? WHERE id = ?", [id, nowIso(), input.techniqueId]);
-      audit(actor.id, "image.upload", "image", id, "Uploaded an image.");
-      return id;
+      const previous = mediaType === "video_still"
+        ? all<{ id: string; storage_provider: string; storage_key: string }>(
+          "SELECT id, storage_provider, storage_key FROM technique_media WHERE technique_id = ? AND media_type = 'video_still' AND id <> ?",
+          [input.techniqueId, id],
+        )
+        : [];
+      for (const old of previous) {
+        run("UPDATE techniques SET cover_media_id = NULL WHERE cover_media_id = ?", [old.id]);
+        run("DELETE FROM technique_media WHERE id = ?", [old.id]);
+      }
+      const cover = get<{ cover_media_id: string | null }>("SELECT cover_media_id FROM techniques WHERE id = ?", [input.techniqueId]);
+      if (input.makeCover || (input.coverIfEmpty && !cover?.cover_media_id)) {
+        run("UPDATE techniques SET cover_media_id = ?, updated_at = ? WHERE id = ?", [id, nowIso(), input.techniqueId]);
+      }
+      audit(actor.id, "image.upload", "image", id, mediaType === "video_still" ? "Saved a still from the video." : "Uploaded an image.");
+      return { id, previous };
     });
+    for (const old of removed.previous) queueDeletion(old.storage_provider, old.storage_key, actor.id);
+    return removed.id;
   } catch (error) {
     queueDeletion(saved.provider, saved.key, actor.id);
     throw error;

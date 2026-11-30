@@ -4,7 +4,9 @@ import path from "path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { resetDbForTests } from "../src/lib/db";
 import { PermissionError, ValidationError } from "../src/lib/errors";
+import { get } from "../src/lib/db";
 import { detectMedia } from "../src/lib/media-sniff";
+import { addImage, listImages } from "../src/lib/services/media";
 import { searchTechniques } from "../src/lib/services/catalogue";
 import {
   addTechniquesToClass,
@@ -224,10 +226,77 @@ test("filters intersect, multiple systems stay on one record, and permissions ho
   expect(found.items.map((item) => item.name)).toContain("Knee Cut Pass");
 });
 
+test("a frame from the video becomes the library still and a later choice replaces it", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bjj-media-"));
+  const previousDir = process.env.MEDIA_LOCAL_DIR;
+  process.env.MEDIA_LOCAL_DIR = dir;
+  try {
+    const admin = await adminActor();
+    seedTaxonomyIfEmpty();
+    const created = createTechnique(admin, technique("Frame Test"));
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0x00, 0x11, 0x22, 0xd9]);
+    const detected = { kind: "image" as const, mime: "image/jpeg" as const, extension: "jpg" as const };
+    const first = addImage(admin, {
+      techniqueId: created.id,
+      altText: "Still from video",
+      originalFilename: "still.jpg",
+      buffer: jpeg,
+      detected,
+      mediaType: "video_still",
+      coverIfEmpty: true,
+    });
+    expect(get<{ cover_media_id: string }>("SELECT cover_media_id FROM techniques WHERE id = ?", [created.id])?.cover_media_id).toBe(first);
+
+    const diagram = addImage(admin, {
+      techniqueId: created.id,
+      altText: "Diagram",
+      originalFilename: "diagram.jpg",
+      buffer: jpeg,
+      detected,
+      makeCover: false,
+    });
+    expect(get<{ cover_media_id: string }>("SELECT cover_media_id FROM techniques WHERE id = ?", [created.id])?.cover_media_id).toBe(first);
+
+    const second = addImage(admin, {
+      techniqueId: created.id,
+      altText: "Chosen frame",
+      originalFilename: "still.jpg",
+      buffer: jpeg,
+      detected,
+      mediaType: "video_still",
+      makeCover: true,
+    });
+    expect(second).not.toBe(first);
+    expect(get<{ cover_media_id: string }>("SELECT cover_media_id FROM techniques WHERE id = ?", [created.id])?.cover_media_id).toBe(second);
+    const images = listImages(created.id);
+    expect(images.map((image) => image.id)).toEqual([diagram, second]);
+    expect(images.find((image) => image.id === second)?.media_type).toBe("video_still");
+
+    const skipped = addImage(admin, {
+      techniqueId: created.id,
+      altText: "Ignored",
+      originalFilename: "still.jpg",
+      buffer: jpeg,
+      detected,
+      mediaType: "video_still",
+      coverIfEmpty: true,
+    });
+    expect(skipped).toBe(second);
+    expect(listImages(created.id)).toHaveLength(2);
+  } finally {
+    if (previousDir === undefined) delete process.env.MEDIA_LOCAL_DIR;
+    else process.env.MEDIA_LOCAL_DIR = previousDir;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("media signatures reject renamed files", () => {
   const mp4 = Buffer.alloc(16);
   mp4.write("ftyp", 4, "ascii");
   expect(detectMedia(mp4)?.mime).toBe("video/mp4");
+  const webm = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x01, 0x00, 0x00, 0x00]);
+  expect(detectMedia(webm)?.mime).toBe("video/webm");
+  expect(detectMedia(webm)?.extension).toBe("webm");
   const fake = Buffer.from("not a video");
   expect(detectMedia(fake)).toBeNull();
   expect(() => permanentlyDeleteTechnique({ id: "x", name: "x", email: "x", role: "editor", active: true }, "missing")).toThrow(PermissionError);

@@ -28,6 +28,8 @@ export async function POST(request: Request) {
       videoType?: string;
       alt?: string;
       stepId?: string;
+      videoStill?: string;
+      coverMode?: string;
     };
     const techniqueId = String(body.techniqueId || "");
     if (!/^[\w-]+$/.test(techniqueId)) {
@@ -79,7 +81,9 @@ export async function POST(request: Request) {
           originalFilename: filename,
           savedFile: saved,
           detected,
-          makeCover: !body.stepId,
+          mediaType: body.videoStill === "1" ? "video_still" : "image",
+          makeCover: body.videoStill === "1" ? body.coverMode !== "if-empty" : !body.stepId,
+          coverIfEmpty: body.videoStill === "1" && body.coverMode === "if-empty",
         });
     return NextResponse.json({ id });
   } catch (error) {

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { captureFileFrame, uploadVideoStill } from "@/lib/video-still";
 
 export function Uploader({
   techniqueId,
@@ -11,6 +12,7 @@ export function Uploader({
   maxMb,
   extra,
   direct = false,
+  captureStill = false,
 }: {
   techniqueId: string;
   kind: "video" | "image";
@@ -19,10 +21,30 @@ export function Uploader({
   maxMb: number;
   extra?: Record<string, string>;
   direct?: boolean;
+  captureStill?: boolean;
 }) {
   const router = useRouter();
   const [progress, setProgress] = useState<number | null>(null);
+  const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+
+  async function takeStill(file: File) {
+    if (kind !== "video" || !captureStill) return;
+    setStatus("Taking a still from the video…");
+    try {
+      const blob = await captureFileFrame(file);
+      await uploadVideoStill({
+        techniqueId,
+        blob,
+        alt: extra?.title || extra?.alt || file.name,
+        coverMode: "if-empty",
+      });
+    } catch (stillError) {
+      setError(stillError instanceof Error ? stillError.message : "The video is saved. Choose a still from the video below.");
+    } finally {
+      setStatus("");
+    }
+  }
 
   async function send(file: File) {
     if (file.size > maxMb * 1024 * 1024) {
@@ -60,6 +82,7 @@ export function Uploader({
           setError(body.error || "The upload was rejected.");
           return;
         }
+        if (kind === "video") await takeStill(file);
         router.refresh();
       } catch (uploadError) {
         setProgress(null);
@@ -87,7 +110,7 @@ export function Uploader({
     xhr.onload = () => {
       setProgress(null);
       if (xhr.status >= 200 && xhr.status < 300) {
-        router.refresh();
+        void takeStill(file).finally(() => router.refresh());
         return;
       }
       try {
@@ -114,6 +137,7 @@ export function Uploader({
         }}
       />
       {progress !== null ? <progress value={progress} max={100} aria-label="Upload progress">{progress}%</progress> : null}
+      {status ? <span className="meta">{status}</span> : null}
       {error ? <span className="form-error">{error}</span> : null}
     </label>
   );

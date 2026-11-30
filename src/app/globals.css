@@ -252,6 +252,7 @@ p { margin: 0; }
 .player video { width: 100%; aspect-ratio: 16/9; background: black; }
 .player-bar { display: flex; gap: 8px; align-items: center; padding: 8px 10px; color: #f4f1ea; }
 .player-bar input[type="range"] { flex: 1; }
+.still-range { width: 100%; accent-color: var(--gold); }
 .table { width: 100%; border-collapse: collapse; }
 .table th, .table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .table th { color: var(--faint); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; }

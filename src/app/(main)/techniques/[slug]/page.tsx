@@ -73,7 +73,7 @@ export default async function TechniquePage({ params }: { params: Promise<{ slug
           ) : (
             <div className="card empty">
               <h2>No video yet</h2>
-              <p>Add a demonstration from the technique editor. MP4 is the format to use.</p>
+              <p>Add a demonstration from the technique editor. MP4 and WebM both work.</p>
             </div>
           )}
           {videos.length > 1 ? (

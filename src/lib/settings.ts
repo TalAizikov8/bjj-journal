@@ -70,7 +70,7 @@ export function defaultSettings(): PublicSettings {
     maxVideoUploadMb: envVideo,
     maxImageUploadMb: envImage,
     videoVisibility: "private",
-    uploadHelp: "MP4 works best. Film the detail you will want to see again in six months.",
+    uploadHelp: "MP4 and WebM both work. WebM takes less space on the server. Film the detail you will want to see again in six months.",
     classTypes: DEFAULT_CLASS_TYPES,
     techniqueTypes: DEFAULT_TECHNIQUE_TYPES,
     difficulties: DEFAULT_DIFFICULTIES,

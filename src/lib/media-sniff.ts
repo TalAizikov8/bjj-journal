@@ -29,4 +29,4 @@ export function detectMedia(buffer: Buffer): DetectedMedia | null {
 }
 
 export const VIDEO_FORMAT_NOTE =
-  "MP4 is the supported teaching format. WebM is also accepted. Other formats need to be exported to MP4 before upload. Files are checked by their contents, not just the file name.";
+  "MP4 and WebM are both accepted. WebM uses less disk space. Other formats need to be exported to MP4 or WebM before upload. Files are checked by their contents, not just the file name.";
