@@ -1,49 +1,72 @@
 import Link from "next/link";
 import { archiveCategoryAction, archiveSystemAction, createCategoryAction, createSystemAction, deleteCategoryAction, deleteSystemAction, deleteTagAction, updateCategoryAction, updateSystemAction, updateTagAction } from "@/lib/actions/admin";
 import { adminContext } from "@/lib/guard";
-import { categoryImpact, listCategories, listSystems, listTags, orderedSystems, systemImpact, systemTrail, type CategoryRow, type SystemRow } from "@/lib/services/taxonomy";
+import { one } from "@/lib/query";
+import { ancestorSystems, categoryImpact, listCategories, listSystems, listTags, orderedSystems, systemImpact, systemTrail, type CategoryRow, type SystemRow } from "@/lib/services/taxonomy";
 
 export const dynamic = "force-dynamic";
 
-export default async function TaxonomyPage() {
+export default async function TaxonomyPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await adminContext();
+  const systemId = one((await searchParams).system);
   const systems = listSystems({ includeArchived: true });
   const categories = listCategories({ includeArchived: true });
   const tags = listTags();
+  const current = systems.find((system) => system.id === systemId) || null;
+  const visible = current
+    ? systems.filter((system) => system.parent_id === current.id)
+    : systems.filter((system) => !system.parent_id || !systems.some((item) => item.id === system.parent_id));
+  const ancestors = current ? ancestorSystems(current.id).filter((system) => systems.some((item) => item.id === system.id)) : [];
   return (
     <div className="stack">
       <header className="page-head">
         <div>
           <div className="kicker">Taxonomy</div>
-          <h1>Systems, categories, tags</h1>
-          <p className="lead">Renaming a shelf does not copy the techniques inside it. Deleting is blocked while anything still points here.</p>
+          <h1>{current ? current.name : "Systems, categories, tags"}</h1>
+          <p className="lead">{current ? "The systems inside this one are one level down. Open one to go further." : "These are the top-level systems. Open one to see the systems inside it."}</p>
         </div>
       </header>
-      <Link href="/admin">Back to settings</Link>
+      <div className="row">
+        <Link className="chip" href="/admin">Settings</Link>
+        <Link className="chip" href="/admin/taxonomy">Systems</Link>
+        {ancestors.map((system) => <Link key={system.id} className="chip" href={`/admin/taxonomy?system=${system.id}`}>{system.name}</Link>)}
+      </div>
+      {current ? <SystemEditor system={current} systems={systems} categories={categories} /> : null}
       <form className="card row" action={async (formData) => { "use server"; await createSystemAction(formData); }}>
-        <input className="input" name="name" placeholder="New system" required aria-label="New system" />
+        {current ? <input type="hidden" name="parentId" value={current.id} /> : null}
+        <input className="input" name="name" placeholder={current ? `New system inside ${current.name}` : "New top-level system"} required aria-label="New system" />
         <input className="input" name="description" placeholder="What belongs here" aria-label="Description" />
-        <select className="select" name="parentId" defaultValue="" aria-label="Inside">
-          <option value="">Top level</option>
-          {orderedSystems(systems).map((system) => <option key={system.id} value={system.id}>{systemTrail(systems, system.id)}</option>)}
-        </select>
-        <button className="btn btn-primary" type="submit">Add system</button>
+        <button className="btn btn-primary" type="submit">{current ? "Add inside" : "Add system"}</button>
       </form>
-      {systems.filter((system) => !system.parent_id || !systems.some((item) => item.id === system.parent_id)).map((system) => (
-        <SystemEditor key={system.id} system={system} systems={systems} categories={categories} depth={0} />
-      ))}
-      <section className="card stack">
-        <h2>Tags</h2>
-        {tags.map((tag) => (
-          <form key={tag.id} className="row" action={async (formData) => { "use server"; await updateTagAction(formData); }}>
-            <input type="hidden" name="id" value={tag.id} />
-            <input className="input" name="name" defaultValue={tag.name} aria-label="Tag name" />
-            <button className="btn btn-small" type="submit">Rename</button>
-            <button className="btn btn-ghost btn-small" formAction={async () => { "use server"; await deleteTagAction(tag.id); }} type="submit">Delete</button>
-          </form>
-        ))}
-        {tags.length === 0 ? <p className="meta">Tags appear when you type them on a technique.</p> : null}
-      </section>
+      {visible.length === 0 ? <div className="card empty"><p>{current ? "Nothing sits inside this system yet." : "No systems yet."}</p></div> : (
+        <div className="system-grid">
+          {visible.map((system) => {
+            const impact = systemImpact(system.id);
+            return (
+              <Link key={system.id} href={`/admin/taxonomy?system=${system.id}`} className="system-card">
+                <div className="kicker">{impact.children} inside · {impact.categories} categories</div>
+                <h3>{system.name}</h3>
+                <p className="meta">{system.description}</p>
+                <p className="meta">{impact.techniques} techniques{system.status === "archived" ? " · archived" : ""}</p>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+      {current ? null : (
+        <section className="card stack">
+          <h2>Tags</h2>
+          {tags.map((tag) => (
+            <form key={tag.id} className="row" action={async (formData) => { "use server"; await updateTagAction(formData); }}>
+              <input type="hidden" name="id" value={tag.id} />
+              <input className="input" name="name" defaultValue={tag.name} aria-label="Tag name" />
+              <button className="btn btn-small" type="submit">Rename</button>
+              <button className="btn btn-ghost btn-small" formAction={async () => { "use server"; await deleteTagAction(tag.id); }} type="submit">Delete</button>
+            </form>
+          ))}
+          {tags.length === 0 ? <p className="meta">Tags appear when you type them on a technique.</p> : null}
+        </section>
+      )}
     </div>
   );
 }
@@ -67,20 +90,17 @@ function SystemEditor({
   system,
   systems,
   categories,
-  depth,
 }: {
   system: SystemRow;
   systems: SystemRow[];
   categories: CategoryRow[];
-  depth: number;
 }) {
   const impact = systemImpact(system.id);
-  const children = systems.filter((item) => item.parent_id === system.id);
   const ownCategories = categories.filter((category) => category.system_id === system.id);
   const blocked = nestedIds(system.id, systems);
   const parents = orderedSystems(systems).filter((item) => !blocked.has(item.id));
   return (
-    <section className="card stack" style={depth ? { marginLeft: Math.min(depth, 4) * 18 } : undefined}>
+    <section className="card stack">
       <form className="form-grid" action={async (formData) => { "use server"; await updateSystemAction(formData); }}>
         <input type="hidden" name="id" value={system.id} />
         <input className="input" name="name" defaultValue={system.name} aria-label="System name" />
@@ -120,7 +140,6 @@ function SystemEditor({
         <input className="input" name="name" placeholder="New category" aria-label={`New category in ${system.name}`} />
         <button className="btn btn-small" type="submit">Add category</button>
       </form>
-      {children.map((child) => <SystemEditor key={child.id} system={child} systems={systems} categories={categories} depth={depth + 1} />)}
     </section>
   );
 }
