@@ -48,7 +48,7 @@ export function VideoFramePicker({
     };
   }, [alt, autoGrab, router, src, techniqueId]);
 
-  async function useFrame() {
+  async function saveFrame() {
     const video = videoRef.current;
     if (!video) return;
     setBusy(true);
@@ -104,7 +104,7 @@ export function VideoFramePicker({
         />
       </label>
       <div className="row">
-        <button className="btn btn-small" type="button" disabled={busy} onClick={() => void useFrame()}>
+        <button className="btn btn-small" type="button" disabled={busy} onClick={() => void saveFrame()}>
           {busy ? "Saving still…" : "Use this frame as the still"}
         </button>
         {status ? <span className="meta">{status}</span> : null}
