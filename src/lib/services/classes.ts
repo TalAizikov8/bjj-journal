@@ -5,6 +5,7 @@ import { reindexClass } from "../search-index";
 import { assertKnownClassType, getSettings, labelFor } from "../settings";
 import { isIsoDate } from "../format";
 import { newId, nowIso } from "../slug";
+import { listSystems, systemTrail } from "./taxonomy";
 import type { ClassInput } from "../validators";
 import type { Actor, ClassStatus } from "../types";
 
@@ -220,23 +221,21 @@ export function classTechniques(id: string, actor: Actor | null) {
     summary: string;
     status: string;
     gi_status: string;
-    system_name: string | null;
-    category_name: string | null;
+    system_id: string | null;
   }>(
     `SELECT ct.id AS link_id, ct.sort_order, ct.class_specific_notes AS notes,
             t.id AS technique_id, t.name, t.slug, t.summary, t.status, t.gi_status,
-            s.name AS system_name, c.name AS category_name
+            s.id AS system_id
      FROM class_techniques ct
      JOIN techniques t ON t.id = ct.technique_id
      LEFT JOIN technique_systems ts ON ts.technique_id = t.id AND ts.is_primary = 1
      LEFT JOIN systems s ON s.id = ts.system_id
-     LEFT JOIN technique_categories tc ON tc.technique_id = t.id AND tc.is_primary = 1
-     LEFT JOIN categories c ON c.id = tc.category_id
      WHERE ct.class_id = ?
      ORDER BY ct.sort_order ASC, t.name COLLATE NOCASE`,
     [id],
   );
   const hideDrafts = !actor || actor.role === "viewer";
+  const systems = listSystems({ includeArchived: true });
   return rows.map((row) => {
     const hidden = hideDrafts && row.status !== "published";
     return {
@@ -249,8 +248,7 @@ export function classTechniques(id: string, actor: Actor | null) {
       summary: hidden ? "Instructors can see this draft. It is hidden from viewers." : row.summary,
       status: row.status,
       giStatus: row.gi_status,
-      systemName: hidden ? null : row.system_name,
-      categoryName: hidden ? null : row.category_name,
+      systemName: hidden || !row.system_id ? null : systemTrail(systems, row.system_id),
       hidden,
     };
   });

@@ -10,16 +10,11 @@ import { importPortable } from "../services/portable";
 import { persistJournal } from "../remote-journal";
 import { flushBlobDeletions, retryPendingDeletions } from "../storage";
 import {
-  archiveCategory,
   archiveSystem,
-  createCategory,
   createSystem,
-  deleteCategory,
   deleteSystem,
   deleteTag,
-  reorderCategories,
   reorderSystems,
-  updateCategory,
   updateSystem,
   updateTag,
 } from "../services/taxonomy";
@@ -159,81 +154,6 @@ export async function reorderSystemsAction(ids: string[]): Promise<ActionResult>
   try {
     const admin = await adminContext();
     reorderSystems(admin, ids);
-    refresh();
-    return { ok: true };
-  } catch (error) {
-    return actionError(error);
-  } finally {
-    await persistJournal();
-  }
-}
-
-export async function createCategoryAction(formData: FormData): Promise<ActionResult> {
-  try {
-    const admin = await adminContext();
-    createCategory(admin, {
-      systemId: String(formData.get("systemId") || ""),
-      parentId: String(formData.get("parentId") || "") || null,
-      name: String(formData.get("name") || ""),
-      description: String(formData.get("description") || ""),
-    });
-    refresh();
-    return { ok: true, message: "Category added." };
-  } catch (error) {
-    return actionError(error);
-  } finally {
-    await persistJournal();
-  }
-}
-
-export async function updateCategoryAction(formData: FormData): Promise<ActionResult> {
-  try {
-    const admin = await adminContext();
-    updateCategory(admin, String(formData.get("id") || ""), {
-      name: String(formData.get("name") || ""),
-      description: String(formData.get("description") || ""),
-      systemId: String(formData.get("systemId") || ""),
-      parentId: String(formData.get("parentId") || "") || null,
-    });
-    refresh();
-    return { ok: true, message: "Category updated." };
-  } catch (error) {
-    return actionError(error);
-  } finally {
-    await persistJournal();
-  }
-}
-
-export async function archiveCategoryAction(id: string, archived: boolean): Promise<ActionResult> {
-  try {
-    const admin = await adminContext();
-    archiveCategory(admin, id, archived);
-    refresh();
-    return { ok: true };
-  } catch (error) {
-    return actionError(error);
-  } finally {
-    await persistJournal();
-  }
-}
-
-export async function deleteCategoryAction(id: string): Promise<ActionResult> {
-  try {
-    const admin = await adminContext();
-    deleteCategory(admin, id);
-    refresh();
-    return { ok: true, message: "Category deleted." };
-  } catch (error) {
-    return actionError(error);
-  } finally {
-    await persistJournal();
-  }
-}
-
-export async function reorderCategoriesAction(ids: string[]): Promise<ActionResult> {
-  try {
-    const admin = await adminContext();
-    reorderCategories(admin, ids);
     refresh();
     return { ok: true };
   } catch (error) {

@@ -6,7 +6,7 @@ import { canWrite, readerContext } from "@/lib/guard";
 import { many, one, pageNumber } from "@/lib/query";
 import { savedViews, searchClasses, searchTechniques } from "@/lib/services/catalogue";
 import { labelFor } from "@/lib/settings";
-import { listCategories, listTags, systemChoices } from "@/lib/services/taxonomy";
+import { listTags, systemChoices } from "@/lib/services/taxonomy";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +16,6 @@ export default async function TechniquesPage({ searchParams }: { searchParams: P
   const filters = techniqueFilters(params, settings);
   const result = searchTechniques(user, filters);
   const systems = systemChoices();
-  const categories = listCategories();
   const tags = listTags();
   const recentClasses = canWrite(user) ? searchClasses(user, { pageSize: 8 }).items : [];
   const views = user && canWrite(user) ? savedViews(user.id, "technique") : [];
@@ -40,7 +39,6 @@ export default async function TechniquesPage({ searchParams }: { searchParams: P
       <form className="filters" method="get">
         <input className="input" style={{ maxWidth: 240 }} name="q" defaultValue={filters.q} placeholder="Search name, notes, steps" aria-label="Search techniques" />
         <details className="filter-pop"><summary className="btn btn-small">System</summary><div className="filter-menu">{systems.map((system) => <label key={system.id}><input type="checkbox" name="system" value={system.id} defaultChecked={filters.systemIds?.includes(system.id)} /> {system.name}</label>)}</div></details>
-        <details className="filter-pop"><summary className="btn btn-small">Category</summary><div className="filter-menu">{categories.map((category) => <label key={category.id}><input type="checkbox" name="category" value={category.id} defaultChecked={filters.categoryIds?.includes(category.id)} /> {category.name}</label>)}</div></details>
         <details className="filter-pop"><summary className="btn btn-small">Gi / No-Gi</summary><div className="filter-menu">{settings.giOptions.map((item) => <label key={item.value}><input type="checkbox" name="gi" value={item.value} defaultChecked={filters.gi?.includes(item.value)} /> {item.label}</label>)}</div></details>
         <details className="filter-pop"><summary className="btn btn-small">Type</summary><div className="filter-menu">{settings.techniqueTypes.map((item) => <label key={item.value}><input type="checkbox" name="type" value={item.value} defaultChecked={filters.types?.includes(item.value)} /> {item.label}</label>)}</div></details>
         <details className="filter-pop"><summary className="btn btn-small">Difficulty</summary><div className="filter-menu">{settings.difficulties.map((item) => <label key={item.value}><input type="checkbox" name="difficulty" value={item.value} defaultChecked={filters.difficulties?.includes(item.value)} /> {item.label}</label>)}</div></details>
@@ -94,7 +92,7 @@ export default async function TechniquesPage({ searchParams }: { searchParams: P
                   <span className="chip">{labelFor(settings.giOptions, item.giStatus)}</span>
                 </div>
                 <h3>{item.name}</h3>
-                <p className="meta">{[item.systemName, item.categoryName].filter(Boolean).join(" · ") || "Unfiled"}</p>
+                <p className="meta">{item.systemName || "Unfiled"}</p>
                 <p>{item.summary}</p>
                 <p className="meta">{item.taughtCount ? `Taught in ${item.taughtCount} ${item.taughtCount === 1 ? "class" : "classes"}` : "Not taught yet"}</p>
               </Link>

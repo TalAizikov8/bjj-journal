@@ -100,7 +100,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <div className="kicker">{system.count} techniques</div>
               <h3>{system.name}</h3>
               <p className="meta">{system.description}</p>
-              {system.children.length ? <p className="meta">{system.children.join(" · ")}</p> : null}
+              {system.children.length ? <p className="meta">{system.children.slice(0, 6).join(" · ")}{system.children.length > 6 ? " · …" : ""}</p> : null}
             </Link>
           ))}
         </div>

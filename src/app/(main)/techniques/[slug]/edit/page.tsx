@@ -9,7 +9,7 @@ import { VIDEO_TYPES } from "@/lib/constants";
 import { getSettings } from "@/lib/settings";
 import { directUploads } from "@/lib/storage";
 import { listImages, listVideos } from "@/lib/services/media";
-import { listCategories, systemChoices } from "@/lib/services/taxonomy";
+import { systemTree } from "@/lib/services/taxonomy";
 import { requireVisibleTechnique, techniqueChoices, techniqueRelations, techniqueTaxonomy } from "@/lib/services/techniques";
 
 export const dynamic = "force-dynamic";
@@ -40,8 +40,7 @@ export default async function EditTechniquePage({ params }: { params: Promise<{ 
       </header>
       <TechniqueForm
         techniqueId={technique.id}
-        systems={systemChoices({ includeArchived: true })}
-        categories={listCategories({ includeArchived: true }).map((item) => ({ id: item.id, name: item.name, systemId: item.system_id }))}
+        systems={systemTree({ includeArchived: true })}
         techniques={techniqueChoices(user)}
         giOptions={settings.giOptions}
         techniqueTypes={settings.techniqueTypes}
@@ -61,8 +60,6 @@ export default async function EditTechniquePage({ params }: { params: Promise<{ 
           status: technique.status,
           systemIds: taxonomy.systems.map((item) => item.id),
           primarySystemId: taxonomy.systems.find((item) => item.is_primary)?.id || "",
-          categoryIds: taxonomy.categories.map((item) => item.id),
-          primaryCategoryId: taxonomy.categories.find((item) => item.is_primary)?.id || "",
           tagNames: taxonomy.tags.map((item) => item.name).join(", "),
           relations: relations.map((item) => ({ targetId: item.technique.id, type: item.type, notes: item.notes })),
         }}

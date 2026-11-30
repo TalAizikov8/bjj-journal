@@ -15,17 +15,6 @@ export type SystemRow = {
   status: string;
 };
 
-export type CategoryRow = {
-  id: string;
-  system_id: string;
-  parent_id: string | null;
-  name: string;
-  slug: string;
-  description: string;
-  sort_order: number;
-  status: string;
-};
-
 function assertAdmin(actor: Actor) {
   if (actor.role !== "admin") throw new PermissionError();
 }
@@ -42,12 +31,13 @@ export function seedTaxonomyIfEmpty() {
          VALUES (?, ?, ?, ?, NULL, ?, 'active', ?, ?)`,
         [id, system.name, slugify(system.name), system.description, systemIndex, stamp, stamp],
       );
-      system.categories.forEach((category, categoryIndex) => {
-        const categorySlug = slugify(category);
+      const parentSlug = slugify(system.name);
+      system.shelves.forEach((shelf, shelfIndex) => {
+        const shelfSlug = slugify(shelf);
         run(
-          `INSERT INTO categories (id, system_id, parent_id, name, slug, description, sort_order, status, created_at, updated_at)
-           VALUES (?, ?, NULL, ?, ?, '', ?, 'active', ?, ?)`,
-          [`cat_${slugify(system.name)}_${categorySlug}`, id, category, categorySlug, categoryIndex, stamp, stamp],
+          `INSERT INTO systems (id, name, slug, description, parent_id, sort_order, status, created_at, updated_at)
+           VALUES (?, ?, ?, '', ?, ?, 'active', ?, ?)`,
+          [`sys_${parentSlug}_${shelfSlug}`, shelf, `${parentSlug}-${shelfSlug}`, id, shelfIndex, stamp, stamp],
         );
       });
     });
@@ -58,13 +48,6 @@ export function seedTaxonomyIfEmpty() {
 export function listSystems(options?: { includeArchived?: boolean }) {
   const where = options?.includeArchived ? "" : "WHERE status = 'active'";
   return all<SystemRow>(`SELECT id, name, slug, description, parent_id, sort_order, status FROM systems ${where} ORDER BY sort_order, name COLLATE NOCASE`);
-}
-
-export function listCategories(options?: { includeArchived?: boolean }) {
-  const where = options?.includeArchived ? "" : "WHERE status = 'active'";
-  return all<CategoryRow>(
-    `SELECT id, system_id, parent_id, name, slug, description, sort_order, status FROM categories ${where} ORDER BY sort_order, name COLLATE NOCASE`,
-  );
 }
 
 export function listTags() {
@@ -105,12 +88,16 @@ export function orderedSystems(systems: SystemRow[]) {
   return ordered;
 }
 
-export function systemChoices(options?: { includeArchived?: boolean }) {
+export function systemTree(options?: { includeArchived?: boolean }) {
   const systems = listSystems(options);
-  return orderedSystems(systems).map((system) => ({
-    id: system.id,
-    name: systemTrail(systems, system.id),
-  }));
+  return orderedSystems(systems).map((system) => {
+    const trail = systemTrail(systems, system.id);
+    return { id: system.id, name: system.name, trail, depth: trail ? trail.split(" / ").length - 1 : 0 };
+  });
+}
+
+export function systemChoices(options?: { includeArchived?: boolean }) {
+  return systemTree(options).map((system) => ({ id: system.id, name: system.trail, depth: system.depth }));
 }
 
 export function ancestorSystems(systemId: string) {
@@ -140,15 +127,10 @@ export function systemTechniqueCount(systemId: string, publishedOnly: boolean) {
   const marks = placeholders(ids.length);
   return countOf(
     `SELECT COUNT(DISTINCT t.id) AS total FROM techniques t
-     WHERE ${status} AND (
-       EXISTS (SELECT 1 FROM technique_systems ts WHERE ts.technique_id = t.id AND ts.system_id IN (${marks}))
-       OR EXISTS (
-         SELECT 1 FROM technique_categories tc
-         JOIN categories c ON c.id = tc.category_id
-         WHERE tc.technique_id = t.id AND c.system_id IN (${marks})
-       )
+     WHERE ${status} AND EXISTS (
+       SELECT 1 FROM technique_systems ts WHERE ts.technique_id = t.id AND ts.system_id IN (${marks})
      )`,
-    [...ids, ...ids],
+    ids,
   );
 }
 
@@ -157,15 +139,37 @@ function childrenOfSystem(id: string, systems: SystemRow[]): string[] {
   return direct.flatMap((child) => [child, ...childrenOfSystem(child, systems)]);
 }
 
-function categoryDepth(id: string | null, categories: CategoryRow[]): number {
+function nestingDepth(id: string | null, systems: { id: string; parent_id: string | null }[]): number {
   let depth = 0;
   let current = id;
-  while (current) {
+  const seen = new Set<string>();
+  while (current && !seen.has(current)) {
+    seen.add(current);
     depth += 1;
-    current = categories.find((category) => category.id === current)?.parent_id ?? null;
+    current = systems.find((system) => system.id === current)?.parent_id ?? null;
     if (depth > 8) break;
   }
   return depth;
+}
+
+function subtreeHeight(id: string, systems: { id: string; parent_id: string | null }[]): number {
+  const children = systems.filter((system) => system.parent_id === id);
+  if (!children.length) return 1;
+  return 1 + Math.max(...children.map((child) => subtreeHeight(child.id, systems)));
+}
+
+export function systemParentChoices(systemId: string) {
+  const systems = listSystems({ includeArchived: true });
+  const current = systems.find((system) => system.id === systemId);
+  const blocked = new Set([systemId, ...childrenOfSystem(systemId, systems)]);
+  const hanging = subtreeHeight(systemId, systems);
+  return orderedSystems(systems)
+    .filter((system) => {
+      if (blocked.has(system.id)) return false;
+      if (system.id === current?.parent_id) return true;
+      return nestingDepth(system.id, systems) + hanging <= 6;
+    })
+    .map((system) => ({ id: system.id, name: systemTrail(systems, system.id) }));
 }
 
 export function createSystem(actor: Actor, input: { name: string; description?: string; parentId?: string | null }) {
@@ -173,7 +177,7 @@ export function createSystem(actor: Actor, input: { name: string; description?: 
   const name = input.name.trim();
   if (name.length < 2) throw new ValidationError("Give the system a name.", { name: "Give the system a name." });
   const systems = listSystems({ includeArchived: true });
-  if (input.parentId && categoryDepth(input.parentId, systems.map((system) => ({ ...system, system_id: "", parent_id: system.parent_id }))) >= 6) {
+  if (input.parentId && nestingDepth(input.parentId, systems) >= 6) {
     throw new ValidationError("That system is nested too deeply.");
   }
   const id = newId("sys");
@@ -205,8 +209,8 @@ export function updateSystem(actor: Actor, id: string, input: { name: string; de
   if (input.parentId && childrenOfSystem(id, systems).includes(input.parentId)) {
     throw new ValidationError("That move would create a loop.");
   }
-  if (input.parentId && categoryDepth(input.parentId, systems.map((system) => ({ ...system, system_id: "", parent_id: system.parent_id }))) >= 6) {
-    throw new ValidationError("That system is nested too deeply.");
+  if (input.parentId && input.parentId !== existing.parent_id && nestingDepth(input.parentId, systems) + subtreeHeight(id, systems) > 6) {
+    throw new ValidationError("That would nest this system too deeply.");
   }
   const name = input.name.trim();
   if (name.length < 2) throw new ValidationError("Give the system a name.", { name: "Give the system a name." });
@@ -246,7 +250,6 @@ export function archiveSystem(actor: Actor, id: string, archived: boolean) {
 export function systemImpact(id: string) {
   return {
     techniques: countOf("SELECT COUNT(*) AS total FROM technique_systems WHERE system_id = ?", [id]),
-    categories: countOf("SELECT COUNT(*) AS total FROM categories WHERE system_id = ?", [id]),
     children: countOf("SELECT COUNT(*) AS total FROM systems WHERE parent_id = ?", [id]),
   };
 }
@@ -254,9 +257,9 @@ export function systemImpact(id: string) {
 export function deleteSystem(actor: Actor, id: string) {
   assertAdmin(actor);
   const impact = systemImpact(id);
-  if (impact.techniques || impact.categories || impact.children) {
+  if (impact.techniques || impact.children) {
     throw new ValidationError(
-      `This system still has ${impact.categories} categories, ${impact.children} nested systems and ${impact.techniques} technique links. Move or archive them first. Nothing was deleted.`,
+      `This system still has ${impact.children} systems inside it and ${impact.techniques} technique links. Move or archive them first. Nothing was deleted.`,
     );
   }
   const existing = get<{ name: string }>("SELECT name FROM systems WHERE id = ?", [id]);
@@ -276,106 +279,6 @@ export function reorderSystems(actor: Actor, ids: string[]) {
   assertAdmin(actor);
   tx(() => {
     ids.forEach((id, index) => run("UPDATE systems SET sort_order = ? WHERE id = ?", [index, id]));
-  });
-}
-
-export function createCategory(actor: Actor, input: { systemId: string; parentId?: string | null; name: string; description?: string }) {
-  assertAdmin(actor);
-  const name = input.name.trim();
-  if (name.length < 2) throw new ValidationError("Give the category a name.", { name: "Give the category a name." });
-  const system = get("SELECT id FROM systems WHERE id = ?", [input.systemId]);
-  if (!system) throw new ValidationError("Choose a system for this category.");
-  const categories = listCategories({ includeArchived: true });
-  if (input.parentId && categoryDepth(input.parentId, categories) >= 6) throw new ValidationError("That category is nested too deeply.");
-  const id = newId("cat");
-  const stamp = nowIso();
-  try {
-    tx(() => {
-      const slug = uniqueSlug(name, (candidate) =>
-        Boolean(get("SELECT id FROM categories WHERE system_id = ? AND slug = ?", [input.systemId, candidate])),
-      );
-      const sort = countOf("SELECT COUNT(*) AS total FROM categories WHERE system_id = ?", [input.systemId]);
-      run(
-        `INSERT INTO categories (id, system_id, parent_id, name, slug, description, sort_order, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)`,
-        [id, input.systemId, input.parentId || null, name, slug, input.description?.trim() || "", sort, stamp, stamp],
-      );
-      audit(actor.id, "category.create", "category", id, `Created category ${name}.`);
-    });
-  } catch (error) {
-    if (isUniqueConstraint(error)) throw new ValidationError("That category name is already used in this system.");
-    throw error;
-  }
-  return id;
-}
-
-export function updateCategory(
-  actor: Actor,
-  id: string,
-  input: { name: string; description: string; systemId: string; parentId: string | null },
-) {
-  assertAdmin(actor);
-  const existing = get<CategoryRow>("SELECT id, system_id, parent_id, name, slug, description, sort_order, status FROM categories WHERE id = ?", [id]);
-  if (!existing) throw new ValidationError("That category could not be found.");
-  if (input.parentId === id) throw new ValidationError("A category cannot sit inside itself.");
-  const categories = listCategories({ includeArchived: true });
-  if (input.parentId) {
-    let current: string | null = input.parentId;
-    while (current) {
-      if (current === id) throw new ValidationError("That move would create a loop.");
-      const parent: CategoryRow | undefined = categories.find((category) => category.id === current);
-      current = parent?.parent_id ?? null;
-    }
-    if (categoryDepth(input.parentId, categories) >= 6) throw new ValidationError("That category is nested too deeply.");
-  }
-  const name = input.name.trim();
-  tx(() => {
-    const slug = uniqueSlug(name, (candidate) =>
-      Boolean(get("SELECT id FROM categories WHERE system_id = ? AND slug = ? AND id != ?", [input.systemId, candidate, id])),
-    );
-    run(
-      `UPDATE categories SET name = ?, slug = ?, description = ?, system_id = ?, parent_id = ?, updated_at = ? WHERE id = ?`,
-      [name, slug, input.description.trim(), input.systemId, input.parentId, nowIso(), id],
-    );
-    audit(actor.id, "category.update", "category", id, `Updated category ${name}.`);
-  });
-}
-
-export function categoryImpact(id: string) {
-  return {
-    techniques: countOf("SELECT COUNT(*) AS total FROM technique_categories WHERE category_id = ?", [id]),
-    children: countOf("SELECT COUNT(*) AS total FROM categories WHERE parent_id = ?", [id]),
-  };
-}
-
-export function archiveCategory(actor: Actor, id: string, archived: boolean) {
-  assertAdmin(actor);
-  const existing = get<{ name: string }>("SELECT name FROM categories WHERE id = ?", [id]);
-  if (!existing) throw new ValidationError("That category could not be found.");
-  run("UPDATE categories SET status = ?, updated_at = ? WHERE id = ?", [archived ? "archived" : "active", nowIso(), id]);
-  audit(actor.id, archived ? "category.archive" : "category.restore", "category", id, `${archived ? "Archived" : "Restored"} ${existing.name}.`);
-}
-
-export function deleteCategory(actor: Actor, id: string) {
-  assertAdmin(actor);
-  const impact = categoryImpact(id);
-  if (impact.techniques || impact.children) {
-    throw new ValidationError(
-      `This category is linked to ${impact.techniques} techniques and has ${impact.children} subcategories. Move them or archive the category. Nothing was deleted.`,
-    );
-  }
-  const existing = get<{ name: string }>("SELECT name FROM categories WHERE id = ?", [id]);
-  if (!existing) throw new ValidationError("That category could not be found.");
-  tx(() => {
-    run("DELETE FROM categories WHERE id = ?", [id]);
-    audit(actor.id, "category.delete", "category", id, `Deleted category ${existing.name}.`);
-  });
-}
-
-export function reorderCategories(actor: Actor, ids: string[]) {
-  assertAdmin(actor);
-  tx(() => {
-    ids.forEach((id, index) => run("UPDATE categories SET sort_order = ? WHERE id = ?", [index, id]));
   });
 }
 

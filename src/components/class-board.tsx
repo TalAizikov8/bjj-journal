@@ -11,7 +11,6 @@ type Item = {
   summary: string;
   notes: string;
   systemName: string | null;
-  categoryName: string | null;
   giStatus: string;
   hidden: boolean;
 };
@@ -36,7 +35,7 @@ export function ClassBoard({ classId, items, canEdit }: { classId: string; items
         <article key={item.techniqueId} className="card">
           <div className="spread">
             <div>
-              <div className="meta">{index + 1}. {item.systemName}{item.categoryName ? ` · ${item.categoryName}` : ""} · {item.giStatus}</div>
+              <div className="meta">{index + 1}. {item.systemName || "Unfiled"} · {item.giStatus}</div>
               {item.slug ? <h3><Link href={`/techniques/${item.slug}`}>{item.name}</Link></h3> : <h3>{item.name}</h3>}
             </div>
             {canEdit ? (

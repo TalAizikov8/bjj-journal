@@ -63,22 +63,6 @@ CREATE TABLE systems (
 );
 CREATE INDEX idx_systems_parent ON systems(parent_id, sort_order);
 
-CREATE TABLE categories (
-  id TEXT PRIMARY KEY,
-  system_id TEXT NOT NULL REFERENCES systems(id) ON DELETE RESTRICT,
-  parent_id TEXT REFERENCES categories(id) ON DELETE RESTRICT,
-  name TEXT NOT NULL,
-  slug TEXT NOT NULL,
-  description TEXT NOT NULL DEFAULT '',
-  sort_order INTEGER NOT NULL DEFAULT 0,
-  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'archived')),
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  UNIQUE (system_id, slug)
-);
-CREATE INDEX idx_categories_system ON categories(system_id, sort_order);
-CREATE INDEX idx_categories_parent ON categories(parent_id, sort_order);
-
 CREATE TABLE tags (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL COLLATE NOCASE UNIQUE,
@@ -166,13 +150,6 @@ CREATE TABLE technique_systems (
   system_id TEXT NOT NULL REFERENCES systems(id) ON DELETE RESTRICT,
   is_primary INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),
   PRIMARY KEY (technique_id, system_id)
-);
-
-CREATE TABLE technique_categories (
-  technique_id TEXT NOT NULL REFERENCES techniques(id) ON DELETE CASCADE,
-  category_id TEXT NOT NULL REFERENCES categories(id) ON DELETE RESTRICT,
-  is_primary INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),
-  PRIMARY KEY (technique_id, category_id)
 );
 
 CREATE TABLE technique_tags (

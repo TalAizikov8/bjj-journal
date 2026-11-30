@@ -6,7 +6,8 @@ import { saveTechniqueAction } from "@/lib/actions/content";
 import { RELATION_TYPES } from "@/lib/constants";
 import type { LabeledValue } from "@/lib/types";
 
-type Option = { id: string; name: string; systemId?: string };
+type Option = { id: string; name: string };
+type SystemOption = { id: string; name: string; depth: number; trail: string };
 
 export type TechniqueDraft = {
   name: string;
@@ -23,8 +24,6 @@ export type TechniqueDraft = {
   status: "draft" | "published" | "archived";
   systemIds: string[];
   primarySystemId: string;
-  categoryIds: string[];
-  primaryCategoryId: string;
   tagNames: string;
   relations: { targetId: string; type: string; notes: string }[];
 };
@@ -33,7 +32,6 @@ export function TechniqueForm({
   techniqueId,
   initial,
   systems,
-  categories,
   techniques,
   giOptions,
   techniqueTypes,
@@ -41,8 +39,7 @@ export function TechniqueForm({
 }: {
   techniqueId?: string;
   initial: TechniqueDraft;
-  systems: Option[];
-  categories: Option[];
+  systems: SystemOption[];
   techniques: Option[];
   giOptions: LabeledValue[];
   techniqueTypes: LabeledValue[];
@@ -86,8 +83,6 @@ export function TechniqueForm({
               status: draft.status,
               systemIds: draft.systemIds,
               primarySystemId: draft.primarySystemId || null,
-              categoryIds: draft.categoryIds,
-              primaryCategoryId: draft.primaryCategoryId || null,
               tagNames: draft.tagNames.split(",").map((item) => item.trim()).filter(Boolean),
               relations: draft.relations.filter((item) => item.targetId),
             },
@@ -149,28 +144,27 @@ export function TechniqueForm({
 
       <section className="card stack" id="filing">
         <div className="kicker">Where it lives</div>
-        <p className="help">A technique can sit in more than one system. Nested names show the path, such as Passing / Outside passing / Throw-by.</p>
-        <div className="checks">
-          {systems.map((system) => (
-            <label key={system.id} className="check">
-              <input type="checkbox" checked={draft.systemIds.includes(system.id)} onChange={() => {
-                const systemIds = toggle(draft.systemIds, system.id);
-                update("systemIds", systemIds);
-                if (!systemIds.includes(draft.primarySystemId)) update("primarySystemId", systemIds[0] || "");
-              }} />
-              {system.name}
-              <input type="radio" name="primarySystem" checked={draft.primarySystemId === system.id} onChange={() => update("primarySystemId", system.id)} aria-label={`Primary system ${system.name}`} />
-            </label>
-          ))}
-        </div>
-        <div className="checks">
-          {categories.filter((category) => !draft.systemIds.length || draft.systemIds.includes(category.systemId || "")).map((category) => (
-            <label key={category.id} className="check">
-              <input type="checkbox" checked={draft.categoryIds.includes(category.id)} onChange={() => update("categoryIds", toggle(draft.categoryIds, category.id))} />
-              {category.name}
-              <input type="radio" name="primaryCategory" checked={draft.primaryCategoryId === category.id} onChange={() => update("primaryCategoryId", category.id)} aria-label={`Primary category ${category.name}`} />
-            </label>
-          ))}
+        <p className="help">Tick the most specific shelf. Opening Guard System still lists everything filed under Closed guard. The home dot is the path shown in the library.</p>
+        <div className="system-tree">
+          {systems.map((system) => {
+            const on = draft.systemIds.includes(system.id);
+            const parents = system.trail.split(" / ").slice(0, -1).join(" / ");
+            return (
+              <label key={system.id} className={on ? "check on" : "check"} style={{ paddingLeft: 10 + system.depth * 18 }}>
+                <input type="checkbox" checked={on} onChange={() => {
+                  const systemIds = toggle(draft.systemIds, system.id);
+                  update("systemIds", systemIds);
+                  if (!systemIds.includes(draft.primarySystemId)) update("primarySystemId", systemIds[0] || "");
+                }} />
+                <span>{system.name}</span>
+                {parents ? <span className="crumb">{parents}</span> : null}
+                <span className="home">
+                  <input type="radio" name="primarySystem" checked={draft.primarySystemId === system.id} disabled={!on} onChange={() => update("primarySystemId", system.id)} aria-label={`Home shelf ${system.trail}`} />
+                  Home
+                </span>
+              </label>
+            );
+          })}
         </div>
         <label className="field"><span>Tags, separated by commas</span><input className="input" value={draft.tagNames} onChange={(event) => update("tagNames", event.target.value)} /></label>
       </section>

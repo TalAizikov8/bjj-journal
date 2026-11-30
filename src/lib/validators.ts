@@ -17,10 +17,8 @@ export const techniqueInputSchema = z.object({
   giStatus: z.enum(["gi", "nogi", "both"]),
   difficulty: z.string().trim().min(1),
   status: z.enum(["draft", "published", "archived"]),
-  systemIds: z.array(z.string()).max(20).default([]),
+  systemIds: z.array(z.string()).max(40).default([]),
   primarySystemId: z.string().nullable().optional(),
-  categoryIds: z.array(z.string()).max(30).default([]),
-  primaryCategoryId: z.string().nullable().optional(),
   tagNames: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
   relations: z
     .array(
@@ -38,7 +36,6 @@ export const quickTechniqueSchema = z.object({
   name: z.string().trim().min(2, "Give the technique a name.").max(160),
   summary: z.string().trim().max(400).default(""),
   systemId: z.string().nullable().optional(),
-  categoryId: z.string().nullable().optional(),
   giStatus: z.enum(["gi", "nogi", "both"]),
   techniqueType: z.string().nullable().optional(),
   difficulty: z.string().nullable().optional(),

@@ -12,7 +12,6 @@ export function techniqueFilters(
   return {
     q: one(params.q),
     systemIds: many(params.system),
-    categoryIds: many(params.category),
     gi: many(params.gi),
     types: many(params.type),
     difficulties: many(params.difficulty),

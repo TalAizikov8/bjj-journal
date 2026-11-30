@@ -7,7 +7,7 @@ import { reindexClass, reindexClassesForTechnique, reindexTechnique } from "../s
 import { queueDeletion } from "../storage";
 import { assertKnownDifficulty, getSettings, knownTechniqueTypes, labelFor } from "../settings";
 import { newId, nowIso, slugify, uniqueSlug } from "../slug";
-import { createTag } from "./taxonomy";
+import { createTag, listSystems, systemTrail } from "./taxonomy";
 import type { TechniqueInput } from "../validators";
 import type { Actor, GiStatus, Step, TechniqueStatus } from "../types";
 
@@ -117,40 +117,23 @@ export function requireVisibleTechnique(actor: Actor | null, slug: string) {
 }
 
 function normalizeLinks(input: TechniqueInput) {
-  const categories = input.categoryIds.length
-    ? all<{ id: string; system_id: string }>(
-        `SELECT id, system_id FROM categories WHERE id IN (${placeholders(input.categoryIds.length)})`,
-        input.categoryIds,
-      )
-    : [];
-  if (categories.length !== new Set(input.categoryIds).size) throw new ValidationError("One of the categories no longer exists. Reload and choose again.");
-  const systemIds = [...new Set([...input.systemIds, ...categories.map((category) => category.system_id)])];
+  const systemIds = [...new Set(input.systemIds)];
   if (systemIds.length) {
     const found = countOf(`SELECT COUNT(*) AS total FROM systems WHERE id IN (${placeholders(systemIds.length)})`, systemIds);
     if (found !== systemIds.length) throw new ValidationError("One of the systems no longer exists. Reload and choose again.");
   }
   const primarySystemId = input.primarySystemId && systemIds.includes(input.primarySystemId) ? input.primarySystemId : systemIds[0] ?? null;
-  const primaryCategoryId =
-    input.primaryCategoryId && input.categoryIds.includes(input.primaryCategoryId) ? input.primaryCategoryId : input.categoryIds[0] ?? null;
-  return { systemIds, primarySystemId, categories, primaryCategoryId };
+  return { systemIds, primarySystemId };
 }
 
 function replaceLinks(techniqueId: string, input: TechniqueInput) {
   const links = normalizeLinks(input);
   run("DELETE FROM technique_systems WHERE technique_id = ?", [techniqueId]);
-  run("DELETE FROM technique_categories WHERE technique_id = ?", [techniqueId]);
   for (const systemId of links.systemIds) {
     run("INSERT INTO technique_systems (technique_id, system_id, is_primary) VALUES (?, ?, ?)", [
       techniqueId,
       systemId,
       systemId === links.primarySystemId ? 1 : 0,
-    ]);
-  }
-  for (const categoryId of input.categoryIds) {
-    run("INSERT INTO technique_categories (technique_id, category_id, is_primary) VALUES (?, ?, ?)", [
-      techniqueId,
-      categoryId,
-      categoryId === links.primaryCategoryId ? 1 : 0,
     ]);
   }
 }
@@ -355,26 +338,19 @@ export function permanentlyDeleteTechnique(actor: Actor, id: string) {
 }
 
 export function techniqueTaxonomy(id: string) {
-  const systems = all<{ id: string; name: string; slug: string; is_primary: number }>(
+  const linked = all<{ id: string; name: string; slug: string; is_primary: number }>(
     `SELECT s.id, s.name, s.slug, ts.is_primary FROM technique_systems ts
      JOIN systems s ON s.id = ts.system_id WHERE ts.technique_id = ? ORDER BY ts.is_primary DESC, s.name`,
     [id],
   );
-  const categories = all<{ id: string; name: string; slug: string; system_id: string; system_name: string; is_primary: number }>(
-    `SELECT c.id, c.name, c.slug, c.system_id, s.name AS system_name, tc.is_primary
-     FROM technique_categories tc
-     JOIN categories c ON c.id = tc.category_id
-     JOIN systems s ON s.id = c.system_id
-     WHERE tc.technique_id = ?
-     ORDER BY tc.is_primary DESC, c.name`,
-    [id],
-  );
+  const allSystems = listSystems({ includeArchived: true });
+  const systems = linked.map((system) => ({ ...system, trail: systemTrail(allSystems, system.id) }));
   const tags = all<{ id: string; name: string; slug: string }>(
     `SELECT g.id, g.name, g.slug FROM technique_tags tt JOIN tags g ON g.id = tt.tag_id
      WHERE tt.technique_id = ? ORDER BY g.name`,
     [id],
   );
-  return { systems, categories, tags };
+  return { systems, tags };
 }
 
 export function techniqueRelations(id: string) {

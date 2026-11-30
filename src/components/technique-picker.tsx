@@ -19,7 +19,6 @@ export function TechniquePicker({
   open,
   already,
   systems,
-  categories,
   tags,
   giOptions,
   techniqueTypes,
@@ -30,7 +29,6 @@ export function TechniquePicker({
   open: boolean;
   already: string[];
   systems: Option[];
-  categories: Option[];
   tags: Option[];
   giOptions: LabeledValue[];
   techniqueTypes: LabeledValue[];
@@ -41,7 +39,6 @@ export function TechniquePicker({
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("alpha");
   const [system, setSystem] = useState("");
-  const [category, setCategory] = useState("");
   const [gi, setGi] = useState("");
   const [type, setType] = useState("");
   const [difficulty, setDifficulty] = useState("");
@@ -60,7 +57,6 @@ export function TechniquePicker({
       if (q) params.set("q", q);
       params.set("sort", sort);
       if (system) params.append("system", system);
-      if (category) params.append("category", category);
       if (gi) params.append("gi", gi);
       if (type) params.append("type", type);
       if (difficulty) params.append("difficulty", difficulty);
@@ -73,7 +69,7 @@ export function TechniquePicker({
       setTotal(data.total);
     }, 280);
     return () => window.clearTimeout(handle);
-  }, [open, q, sort, system, category, gi, type, difficulty, tag]);
+  }, [open, q, sort, system, gi, type, difficulty, tag]);
 
   useEffect(() => {
     if (!open) return;
@@ -116,15 +112,9 @@ export function TechniquePicker({
             <option value="oldest_taught">Oldest taught</option>
             <option value="frequent">Most taught</option>
           </select>
-          <select className="select" style={{ maxWidth: 180 }} value={system} onChange={(event) => setSystem(event.target.value)} aria-label="System">
+          <select className="select" style={{ maxWidth: 240 }} value={system} onChange={(event) => setSystem(event.target.value)} aria-label="System">
             <option value="">All systems</option>
             {systems.map((item) => (
-              <option key={item.id} value={item.id}>{item.name}</option>
-            ))}
-          </select>
-          <select className="select" style={{ maxWidth: 180 }} value={category} onChange={(event) => setCategory(event.target.value)} aria-label="Category">
-            <option value="">All categories</option>
-            {categories.filter((item) => !system || item.systemId === system).map((item) => (
               <option key={item.id} value={item.id}>{item.name}</option>
             ))}
           </select>
@@ -157,7 +147,7 @@ export function TechniquePicker({
                   <button type="button" onClick={() => setPreview(card)} style={{ background: "transparent", border: 0, textAlign: "left", padding: 0 }}>
                     <strong>{card.name}</strong>
                     {inClass ? <span className="chip">In this class</span> : null}
-                    <div className="meta">{[card.systemName, card.categoryName].filter(Boolean).join(" · ") || "Unfiled"} · {card.giStatus}</div>
+                    <div className="meta">{card.systemName || "Unfiled"} · {card.giStatus}</div>
                     <div>{card.summary}</div>
                   </button>
                 </div>
@@ -186,7 +176,6 @@ export function TechniquePicker({
             {creating ? (
               <QuickCreate
                 systems={systems}
-                categories={categories}
                 giOptions={giOptions}
                 techniqueTypes={techniqueTypes}
                 difficulties={difficulties}
@@ -232,7 +221,6 @@ export function TechniquePicker({
 
 function QuickCreate({
   systems,
-  categories,
   giOptions,
   techniqueTypes,
   difficulties,
@@ -240,7 +228,6 @@ function QuickCreate({
   onCreated,
 }: {
   systems: Option[];
-  categories: Option[];
   giOptions: LabeledValue[];
   techniqueTypes: LabeledValue[];
   difficulties: LabeledValue[];
@@ -250,7 +237,6 @@ function QuickCreate({
   const [name, setName] = useState("");
   const [summary, setSummary] = useState("");
   const [systemId, setSystemId] = useState("");
-  const [categoryId, setCategoryId] = useState("");
   const [giStatus, setGiStatus] = useState(giOptions[2]?.value || "both");
   const [techniqueType, setTechniqueType] = useState("");
   const [difficulty, setDifficulty] = useState(difficulties.at(-1)?.value || "unspecified");
@@ -265,7 +251,7 @@ function QuickCreate({
       onSubmit={async (event) => {
         event.preventDefault();
         setPending(true);
-        const result = await quickTechniqueAction({ name, summary, systemId: systemId || null, categoryId: categoryId || null, giStatus, techniqueType: techniqueType || null, difficulty, confirmDuplicate: confirm });
+        const result = await quickTechniqueAction({ name, summary, systemId: systemId || null, giStatus, techniqueType: techniqueType || null, difficulty, confirmDuplicate: confirm });
         setPending(false);
         if (!result.ok) {
           setError(result.error || "Could not create it.");
@@ -285,12 +271,8 @@ function QuickCreate({
       <input className="input" value={name} onChange={(event) => setName(event.target.value)} placeholder="Name" required aria-label="New technique name" />
       <textarea className="textarea" value={summary} onChange={(event) => setSummary(event.target.value)} placeholder="Short summary" aria-label="Summary" />
       <select className="select" value={systemId} onChange={(event) => setSystemId(event.target.value)} aria-label="System">
-        <option value="">System later</option>
+        <option value="">Choose a shelf later</option>
         {systems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-      </select>
-      <select className="select" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} aria-label="Category">
-        <option value="">Category later</option>
-        {categories.filter((item) => !systemId || item.systemId === systemId).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select>
       <select className="select" value={giStatus} onChange={(event) => setGiStatus(event.target.value)} aria-label="Gi applicability">
         {giOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}

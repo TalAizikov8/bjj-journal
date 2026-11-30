@@ -4,12 +4,11 @@ import { PermissionError, ValidationError } from "../errors";
 import { toFtsQuery } from "../search-index";
 import { nowIso } from "../slug";
 import type { Actor, SortKey } from "../types";
-import { listCategories, listSystems } from "./taxonomy";
+import { listSystems, systemTrail } from "./taxonomy";
 
 export type CatalogueFilters = {
   q?: string;
   systemIds?: string[];
-  categoryIds?: string[];
   gi?: string[];
   types?: string[];
   difficulties?: string[];
@@ -34,7 +33,6 @@ export type TechniqueCard = {
   isExample: boolean;
   types: string[];
   systemName: string | null;
-  categoryName: string | null;
   taughtCount: number;
   lastTaught: string | null;
   coverMediaId: string | null;
@@ -106,23 +104,10 @@ export function searchTechniques(actor: Actor | null, filters: CatalogueFilters)
 
   if (filters.systemIds?.length) {
     const systems = expandIds(filters.systemIds, listSystems({ includeArchived: true }));
-    where.push(`(
-      EXISTS (SELECT 1 FROM technique_systems ts WHERE ts.technique_id = t.id AND ts.system_id IN (${placeholders(systems.length)}))
-      OR EXISTS (
-        SELECT 1 FROM technique_categories tc
-        JOIN categories c ON c.id = tc.category_id
-        WHERE tc.technique_id = t.id AND c.system_id IN (${placeholders(systems.length)})
-      )
-    )`);
-    params.push(...systems, ...systems);
-  }
-
-  if (filters.categoryIds?.length) {
-    const categories = expandIds(filters.categoryIds, listCategories({ includeArchived: true }));
     where.push(
-      `EXISTS (SELECT 1 FROM technique_categories tc WHERE tc.technique_id = t.id AND tc.category_id IN (${placeholders(categories.length)}))`,
+      `EXISTS (SELECT 1 FROM technique_systems ts WHERE ts.technique_id = t.id AND ts.system_id IN (${placeholders(systems.length)}))`,
     );
-    params.push(...categories);
+    params.push(...systems);
   }
 
   if (filters.gi?.length) {
@@ -213,19 +198,18 @@ export function searchTechniques(actor: Actor | null, filters: CatalogueFilters)
     cover_media_id: string | null;
     taught_count: number | null;
     last_taught: string | null;
-    system_name: string | null;
-    category_name: string | null;
+    system_id: string | null;
   }>(
     `SELECT t.id, t.name, t.slug, t.summary, t.gi_status, t.difficulty, t.status, t.is_example, t.technique_types, t.cover_media_id,
             COALESCE(taught.taught_count, 0) AS taught_count, taught.last_taught,
-            (SELECT s.name FROM technique_systems ts JOIN systems s ON s.id = ts.system_id WHERE ts.technique_id = t.id AND ts.is_primary = 1 LIMIT 1) AS system_name,
-            (SELECT c.name FROM technique_categories tc JOIN categories c ON c.id = tc.category_id WHERE tc.technique_id = t.id AND tc.is_primary = 1 LIMIT 1) AS category_name
+            (SELECT s.id FROM technique_systems ts JOIN systems s ON s.id = ts.system_id WHERE ts.technique_id = t.id AND ts.is_primary = 1 LIMIT 1) AS system_id
      ${from}
      ORDER BY ${order}
      LIMIT ? OFFSET ?`,
     [...params, pageSize, (page - 1) * pageSize],
   );
 
+  const systems = listSystems({ includeArchived: true });
   const items: TechniqueCard[] = rows.map((row) => ({
     id: row.id,
     name: row.name,
@@ -236,8 +220,7 @@ export function searchTechniques(actor: Actor | null, filters: CatalogueFilters)
     status: row.status,
     isExample: row.is_example === 1,
     types: JSON.parse(row.technique_types || "[]") as string[],
-    systemName: row.system_name,
-    categoryName: row.category_name,
+    systemName: row.system_id ? systemTrail(systems, row.system_id) : null,
     taughtCount: Number(row.taught_count || 0),
     lastTaught: row.last_taught,
     coverMediaId: row.cover_media_id,

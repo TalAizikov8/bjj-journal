@@ -105,8 +105,7 @@ export default async function TechniquePage({ params }: { params: Promise<{ slug
           ))}
           <section className="card">
             <div className="kicker">Filed under</div>
-            {taxonomy.systems.map((system) => <p key={system.id}><Link href={`/systems/${system.slug}`}>{system.name}</Link>{system.is_primary ? " · primary" : ""}</p>)}
-            {taxonomy.categories.map((category) => <p key={category.id} className="meta">{category.system_name} / {category.name}</p>)}
+            {taxonomy.systems.map((system) => <p key={system.id}><Link href={`/systems/${system.slug}`}>{system.trail}</Link>{system.is_primary ? " · home" : ""}</p>)}
             <div className="row" style={{ marginTop: 8 }}>{taxonomy.tags.map((tag) => <span key={tag.id} className="chip">{tag.name}</span>)}</div>
           </section>
           {[...groups.entries()].map(([label, items]) => (

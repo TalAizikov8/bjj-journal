@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   const params = Object.fromEntries(new URL(request.url).searchParams.entries());
   const repeated = new URL(request.url).searchParams;
   const bag: Record<string, string | string[]> = { ...params };
-  for (const key of ["system", "category", "gi", "type", "difficulty", "tag", "status"]) {
+  for (const key of ["system", "gi", "type", "difficulty", "tag", "status"]) {
     const values = repeated.getAll(key);
     if (values.length) bag[key] = values;
   }

@@ -1,6 +1,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { resetDbForTests } from "../src/lib/db";
 import { PermissionError, ValidationError } from "../src/lib/errors";
@@ -17,7 +18,7 @@ import {
   removeTechniqueFromClass,
   reorderClassTechniques,
 } from "../src/lib/services/classes";
-import { createSystem, seedTaxonomyIfEmpty, systemTechniqueCount, updateSystem } from "../src/lib/services/taxonomy";
+import { createSystem, seedTaxonomyIfEmpty, systemParentChoices, systemTechniqueCount, updateSystem } from "../src/lib/services/taxonomy";
 import {
   createTechnique,
   permanentlyDeleteTechnique,
@@ -64,10 +65,8 @@ function technique(name: string, overrides: Partial<TechniqueInput> = {}): Techn
     giStatus: "both",
     difficulty: "beginner",
     status: "published",
-    systemIds: ["sys_back-system"],
-    primarySystemId: "sys_back-system",
-    categoryIds: ["cat_back-system_submissions"],
-    primaryCategoryId: "cat_back-system_submissions",
+    systemIds: ["sys_back-system_submissions"],
+    primarySystemId: "sys_back-system_submissions",
     tagNames: ["connection"],
     relations: [],
     ...overrides,
@@ -78,6 +77,7 @@ test("taxonomy seed, technique identity, and class links stay relational", async
   const admin = await adminActor();
   expect(seedTaxonomyIfEmpty()).toBe(true);
   expect(seedTaxonomyIfEmpty()).toBe(false);
+  expect(get<{ parent_id: string }>("SELECT parent_id FROM systems WHERE id = ?", ["sys_guard-system_closed-guard"])?.parent_id).toBe("sys_guard-system");
 
   const first = createTechnique(admin, technique("Rear Naked Choke", { alternateNames: ["RNC"] }));
   const second = createTechnique(admin, technique("Seatbelt Control", { techniqueTypes: ["control"], summary: "Chest to back, seatbelt grip." }));
@@ -165,10 +165,8 @@ test("filters intersect, multiple systems stay on one record, and permissions ho
       techniqueTypes: ["pass"],
       giStatus: "gi",
       difficulty: "intermediate",
-      systemIds: ["sys_half-guard"],
-      primarySystemId: "sys_half-guard",
-      categoryIds: ["cat_half-guard_passing"],
-      primaryCategoryId: "cat_half-guard_passing",
+      systemIds: ["sys_half-guard_passing"],
+      primarySystemId: "sys_half-guard_passing",
       summary: "Knee slice through half guard.",
       steps: [{ text: "Free the knee line" }],
     }),
@@ -177,10 +175,8 @@ test("filters intersect, multiple systems stay on one record, and permissions ho
     admin,
     choke.id,
     technique("Rear Naked Choke", {
-      systemIds: ["sys_back-system", "sys_transitions"],
-      primarySystemId: "sys_back-system",
-      categoryIds: ["cat_back-system_submissions"],
-      primaryCategoryId: "cat_back-system_submissions",
+      systemIds: ["sys_back-system_submissions", "sys_transitions"],
+      primarySystemId: "sys_back-system_submissions",
     }),
   );
 
@@ -299,13 +295,69 @@ test("a system can sit inside another and the parent still finds its techniques"
   const created = createTechnique(admin, technique("Knee Slice From Throw By", {
     systemIds: [throwBy],
     primarySystemId: throwBy,
-    categoryIds: [],
-    primaryCategoryId: "",
   }));
   expect(searchTechniques(admin, { systemIds: [passing] }).items.map((item) => item.id)).toContain(created.id);
   expect(searchTechniques(admin, { systemIds: [outside] }).items.map((item) => item.id)).toContain(created.id);
   expect(systemTechniqueCount(passing, false)).toBe(1);
   expect(() => updateSystem(admin, passing, { name: "Passing Shelf", description: "Passes", parentId: throwBy })).toThrow(/loop/);
+  const choices = systemParentChoices(throwBy);
+  expect(choices.map((item) => item.id)).toContain(outside);
+  expect(choices.map((item) => item.id)).not.toContain(throwBy);
+  expect(systemParentChoices(outside).map((item) => item.id)).not.toContain(throwBy);
+  updateSystem(admin, throwBy, { name: "Throw By", description: "Throw-bys", parentId: passing });
+  expect(get<{ parent_id: string }>("SELECT parent_id FROM systems WHERE id = ?", [throwBy])?.parent_id).toBe(passing);
+
+  let deep = passing;
+  for (const name of ["Depth Two", "Depth Three", "Depth Four", "Depth Five", "Depth Six"]) {
+    deep = createSystem(admin, { name, parentId: deep });
+  }
+  expect(() => updateSystem(admin, throwBy, { name: "Throw By", description: "Throw-bys", parentId: deep })).toThrow(/too deeply/);
+  expect(get<{ parent_id: string }>("SELECT parent_id FROM systems WHERE id = ?", [throwBy])?.parent_id).toBe(passing);
+});
+
+test("an old category becomes a system inside its parent", () => {
+  const legacy = path.join(os.tmpdir(), `bjj-legacy-${crypto.randomUUID()}.db`);
+  const raw = new DatabaseSync(legacy);
+  raw.exec(`
+    CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
+    INSERT INTO schema_migrations (version, applied_at) VALUES (1, '2020-01-01T00:00:00.000Z');
+    CREATE TABLE systems (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, description TEXT NOT NULL DEFAULT '',
+      parent_id TEXT, sort_order INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'active',
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    );
+    CREATE TABLE techniques (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+    CREATE TABLE technique_systems (
+      technique_id TEXT NOT NULL, system_id TEXT NOT NULL, is_primary INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (technique_id, system_id)
+    );
+    CREATE TABLE categories (
+      id TEXT PRIMARY KEY, system_id TEXT NOT NULL, parent_id TEXT, name TEXT NOT NULL, slug TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'active',
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    );
+    CREATE TABLE technique_categories (
+      technique_id TEXT NOT NULL, category_id TEXT NOT NULL, is_primary INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (technique_id, category_id)
+    );
+  `);
+  const stamp = "2020-01-01T00:00:00.000Z";
+  raw.prepare("INSERT INTO systems (id, name, slug, description, parent_id, sort_order, status, created_at, updated_at) VALUES (?, ?, ?, '', NULL, 0, 'active', ?, ?)").run("sys_guard-system", "Guard System", "guard-system", stamp, stamp);
+  raw.prepare("INSERT INTO systems (id, name, slug, description, parent_id, sort_order, status, created_at, updated_at) VALUES (?, ?, ?, '', NULL, 1, 'active', ?, ?)").run("sys_mount", "Mount", "mount", stamp, stamp);
+  raw.prepare("INSERT INTO categories (id, system_id, parent_id, name, slug, description, sort_order, status, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, '', 0, 'active', ?, ?)").run("cat_guard-system_closed-guard", "sys_guard-system", "Closed guard", "closed-guard", stamp, stamp);
+  raw.prepare("INSERT INTO categories (id, system_id, parent_id, name, slug, description, sort_order, status, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, '', 1, 'active', ?, ?)").run("cat_mount_submissions", "sys_mount", "Submissions", "submissions", stamp, stamp);
+  raw.prepare("INSERT INTO techniques (id, name) VALUES (?, ?)").run("tech_posture", "Closed Guard Posture Break");
+  raw.prepare("INSERT INTO technique_systems (technique_id, system_id, is_primary) VALUES (?, ?, 1)").run("tech_posture", "sys_guard-system");
+  raw.prepare("INSERT INTO technique_categories (technique_id, category_id, is_primary) VALUES (?, ?, 1)").run("tech_posture", "cat_guard-system_closed-guard");
+  raw.close();
+  resetDbForTests(legacy);
+
+  const child = get<{ parent_id: string; slug: string; name: string }>("SELECT parent_id, slug, name FROM systems WHERE id = ?", ["sys_guard-system_closed-guard"]);
+  expect(child).toMatchObject({ parent_id: "sys_guard-system", slug: "guard-system-closed-guard", name: "Closed guard" });
+  expect(get<{ slug: string }>("SELECT slug FROM systems WHERE id = ?", ["sys_mount_submissions"])?.slug).toBe("mount-submissions");
+  expect(get<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'categories'")).toBeUndefined();
+  const links = get<{ system_id: string; is_primary: number }>("SELECT system_id, is_primary FROM technique_systems WHERE technique_id = ?", ["tech_posture"]);
+  expect(links).toEqual({ system_id: "sys_guard-system_closed-guard", is_primary: 1 });
 });
 
 test("media signatures reject renamed files", () => {

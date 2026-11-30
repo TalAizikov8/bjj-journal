@@ -31,7 +31,6 @@ export function ClassForm({
   classTypes,
   users,
   systems,
-  categories,
   tags,
   giOptions,
   techniqueTypes,
@@ -44,7 +43,6 @@ export function ClassForm({
   classTypes: LabeledValue[];
   users: Person[];
   systems: { id: string; name: string }[];
-  categories: { id: string; name: string; systemId: string }[];
   tags: { id: string; name: string }[];
   giOptions: LabeledValue[];
   techniqueTypes: LabeledValue[];
@@ -248,7 +246,6 @@ export function ClassForm({
         open={picker}
         already={draft.techniques.map((item) => item.techniqueId)}
         systems={systems}
-        categories={categories}
         tags={tags}
         giOptions={giOptions}
         techniqueTypes={techniqueTypes}

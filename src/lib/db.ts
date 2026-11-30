@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { DatabaseSync } from "node:sqlite";
+import { foldCategoriesIntoSystems } from "./fold-categories";
 import { SCHEMA_SQL } from "./schema";
 
 type SqlValue = string | number | bigint | null | Uint8Array;
@@ -40,20 +41,37 @@ function migrate(db: DatabaseSync) {
     )
   `);
   const current = db.prepare("SELECT COALESCE(MAX(version), 0) AS version FROM schema_migrations").get() as { version: number };
-  if (current.version >= 1) return;
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    db.exec(SCHEMA_SQL);
-    db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)").run(1, new Date().toISOString());
-    db.exec("COMMIT");
-    markJournalDirty();
-  } catch (error) {
+  if (current.version < 1) {
+    db.exec("BEGIN IMMEDIATE");
     try {
-      db.exec("ROLLBACK");
-    } catch {
-      // The transaction may already be closed.
+      db.exec(SCHEMA_SQL);
+      db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)").run(1, new Date().toISOString());
+      db.exec("COMMIT");
+      markJournalDirty();
+    } catch (error) {
+      try {
+        db.exec("ROLLBACK");
+      } catch {
+        // The transaction may already be closed.
+      }
+      throw error;
     }
-    throw error;
+  }
+  if (current.version < 2) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      foldCategoriesIntoSystems(db);
+      db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)").run(2, new Date().toISOString());
+      db.exec("COMMIT");
+      markJournalDirty();
+    } catch (error) {
+      try {
+        db.exec("ROLLBACK");
+      } catch {
+        // The transaction may already be closed.
+      }
+      throw error;
+    }
   }
 }
 

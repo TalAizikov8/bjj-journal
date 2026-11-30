@@ -1,5 +1,6 @@
 import { audit } from "../audit";
-import { all, get, run, tx } from "../db";
+import { all, get, getDb, run, tx } from "../db";
+import { foldCategoriesIntoSystems } from "../fold-categories";
 import { PermissionError, ValidationError } from "../errors";
 import { reindexClass, reindexTechnique } from "../search-index";
 import { nowIso } from "../slug";
@@ -12,11 +13,9 @@ export function exportPortable() {
     note: "This file is the journal records. Video and image files are not inside it. Back up the uploads folder as well. A storage key is a reference, not a copy of the footage.",
     settings: all("SELECT key, value, type FROM app_settings"),
     systems: all("SELECT * FROM systems"),
-    categories: all("SELECT * FROM categories"),
     tags: all("SELECT * FROM tags"),
     techniques: all("SELECT * FROM techniques"),
     techniqueSystems: all("SELECT * FROM technique_systems"),
-    techniqueCategories: all("SELECT * FROM technique_categories"),
     techniqueTags: all("SELECT * FROM technique_tags"),
     relations: all("SELECT * FROM technique_relations"),
     videos: all(
@@ -35,7 +34,6 @@ type Bundle = ReturnType<typeof exportPortable>;
 
 const COLUMNS = {
   systems: ["id", "name", "slug", "description", "parent_id", "sort_order", "status", "created_at", "updated_at"],
-  categories: ["id", "system_id", "parent_id", "name", "slug", "description", "sort_order", "status", "created_at", "updated_at"],
   tags: ["id", "name", "slug", "description"],
   techniques: [
     "id", "name", "slug", "alternate_names", "summary", "explanation", "steps", "key_details", "common_mistakes",
@@ -70,6 +68,55 @@ function insertNew(table: string, columns: readonly string[], row: Record<string
   }
 }
 
+function stageLegacyCategories(categories: Record<string, unknown>[], links: Record<string, unknown>[]) {
+  const db = getDb();
+  const stamp = nowIso();
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS categories (
+      id TEXT PRIMARY KEY,
+      system_id TEXT NOT NULL,
+      parent_id TEXT,
+      name TEXT NOT NULL,
+      slug TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS technique_categories (
+      technique_id TEXT NOT NULL,
+      category_id TEXT NOT NULL,
+      is_primary INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (technique_id, category_id)
+    );
+  `);
+  const insertCategory = db.prepare(
+    `INSERT OR IGNORE INTO categories (id, system_id, parent_id, name, slug, description, sort_order, status, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  for (const row of categories) {
+    if (typeof row.id !== "string" || typeof row.name !== "string" || typeof row.system_id !== "string") continue;
+    insertCategory.run(
+      row.id,
+      row.system_id,
+      typeof row.parent_id === "string" ? row.parent_id : null,
+      row.name,
+      typeof row.slug === "string" ? row.slug : "shelf",
+      typeof row.description === "string" ? row.description : "",
+      Number(row.sort_order) || 0,
+      row.status === "archived" ? "archived" : "active",
+      typeof row.created_at === "string" ? row.created_at : stamp,
+      typeof row.updated_at === "string" ? row.updated_at : stamp,
+    );
+  }
+  const insertLink = db.prepare("INSERT OR IGNORE INTO technique_categories (technique_id, category_id, is_primary) VALUES (?, ?, ?)");
+  for (const row of links) {
+    if (typeof row.technique_id !== "string" || typeof row.category_id !== "string") continue;
+    insertLink.run(row.technique_id, row.category_id, Number(row.is_primary) ? 1 : 0);
+  }
+}
+
 export function importPortable(actor: Actor, raw: unknown) {
   if (actor.role !== "admin") throw new PermissionError();
   if (!raw || typeof raw !== "object") throw new ValidationError("That file is not a journal export.");
@@ -82,7 +129,6 @@ export function importPortable(actor: Actor, raw: unknown) {
   };
   tx(() => {
     for (const row of asRows(bundle.systems)) remember(typeof row.id === "string" && insertNew("systems", COLUMNS.systems, row, row.id));
-    for (const row of asRows(bundle.categories)) remember(typeof row.id === "string" && insertNew("categories", COLUMNS.categories, row, row.id));
     for (const row of asRows(bundle.tags)) remember(typeof row.id === "string" && insertNew("tags", COLUMNS.tags, row, row.id));
     for (const row of asRows(bundle.techniques)) remember(typeof row.id === "string" && insertNew("techniques", COLUMNS.techniques, row, row.id));
     for (const row of asRows(bundle.classes)) remember(typeof row.id === "string" && insertNew("classes", COLUMNS.classes, row, row.id));
@@ -98,15 +144,12 @@ export function importPortable(actor: Actor, raw: unknown) {
       run("INSERT INTO technique_systems (technique_id, system_id, is_primary) VALUES (?, ?, ?)", [techniqueId, systemId, Number(row.is_primary) ? 1 : 0]);
       report.inserted += 1;
     }
-    for (const row of asRows(bundle.techniqueCategories)) {
-      const techniqueId = String(row.technique_id || "");
-      const categoryId = String(row.category_id || "");
-      if (!techniqueId || !categoryId || get("SELECT 1 AS ok FROM technique_categories WHERE technique_id = ? AND category_id = ?", [techniqueId, categoryId])) {
-        report.skipped += 1;
-        continue;
-      }
-      run("INSERT INTO technique_categories (technique_id, category_id, is_primary) VALUES (?, ?, ?)", [techniqueId, categoryId, Number(row.is_primary) ? 1 : 0]);
-      report.inserted += 1;
+    const legacyCategories = asRows((bundle as { categories?: unknown }).categories);
+    const legacyLinks = asRows((bundle as { techniqueCategories?: unknown }).techniqueCategories);
+    if (legacyCategories.length) {
+      stageLegacyCategories(legacyCategories, legacyLinks);
+      foldCategoriesIntoSystems(getDb());
+      report.inserted += legacyCategories.length;
     }
     for (const row of asRows(bundle.techniques)) {
       if (typeof row.id === "string") reindexTechnique(row.id);

@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { archiveCategoryAction, archiveSystemAction, createCategoryAction, createSystemAction, deleteCategoryAction, deleteSystemAction, deleteTagAction, updateCategoryAction, updateSystemAction, updateTagAction } from "@/lib/actions/admin";
+import { archiveSystemAction, createSystemAction, deleteSystemAction, deleteTagAction, updateTagAction } from "@/lib/actions/admin";
 import { adminContext } from "@/lib/guard";
 import { one } from "@/lib/query";
-import { ancestorSystems, categoryImpact, listCategories, listSystems, listTags, orderedSystems, systemImpact, systemTrail, type CategoryRow, type SystemRow } from "@/lib/services/taxonomy";
+import { SystemEditorForm } from "@/components/system-editor-form";
+import { ancestorSystems, listSystems, listTags, systemImpact, systemParentChoices, systemTechniqueCount, type SystemRow } from "@/lib/services/taxonomy";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,6 @@ export default async function TaxonomyPage({ searchParams }: { searchParams: Pro
   await adminContext();
   const systemId = one((await searchParams).system);
   const systems = listSystems({ includeArchived: true });
-  const categories = listCategories({ includeArchived: true });
   const tags = listTags();
   const current = systems.find((system) => system.id === systemId) || null;
   const visible = current
@@ -22,8 +22,8 @@ export default async function TaxonomyPage({ searchParams }: { searchParams: Pro
       <header className="page-head">
         <div>
           <div className="kicker">Taxonomy</div>
-          <h1>{current ? current.name : "Systems, categories, tags"}</h1>
-          <p className="lead">{current ? "The systems inside this one are one level down. Open one to go further." : "These are the top-level systems. Open one to see the systems inside it."}</p>
+          <h1>{current ? current.name : "Systems"}</h1>
+          <p className="lead">{current ? `The shelves inside ${current.name}. Open one to go further, or add the next one here.` : "Every shelf is a system. Open Guard System and Closed guard is inside it. Open that, and you can put another system inside."}</p>
         </div>
       </header>
       <div className="row">
@@ -31,7 +31,7 @@ export default async function TaxonomyPage({ searchParams }: { searchParams: Pro
         <Link className="chip" href="/admin/taxonomy">Systems</Link>
         {ancestors.map((system) => <Link key={system.id} className="chip" href={`/admin/taxonomy?system=${system.id}`}>{system.name}</Link>)}
       </div>
-      {current ? <SystemEditor system={current} systems={systems} categories={categories} /> : null}
+      {current ? <SystemEditor system={current} /> : null}
       <form className="card row" action={async (formData) => { "use server"; await createSystemAction(formData); }}>
         {current ? <input type="hidden" name="parentId" value={current.id} /> : null}
         <input className="input" name="name" placeholder={current ? `New system inside ${current.name}` : "New top-level system"} required aria-label="New system" />
@@ -44,10 +44,10 @@ export default async function TaxonomyPage({ searchParams }: { searchParams: Pro
             const impact = systemImpact(system.id);
             return (
               <Link key={system.id} href={`/admin/taxonomy?system=${system.id}`} className="system-card">
-                <div className="kicker">{impact.children} inside · {impact.categories} categories</div>
+                <div className="kicker">{impact.children} inside</div>
                 <h3>{system.name}</h3>
                 <p className="meta">{system.description}</p>
-                <p className="meta">{impact.techniques} techniques{system.status === "archived" ? " · archived" : ""}</p>
+                <p className="meta">{systemTechniqueCount(system.id, false)} techniques{system.status === "archived" ? " · archived" : ""}</p>
               </Link>
             );
           })}
@@ -71,75 +71,24 @@ export default async function TaxonomyPage({ searchParams }: { searchParams: Pro
   );
 }
 
-function nestedIds(systemId: string, systems: SystemRow[]) {
-  const blocked = new Set<string>([systemId]);
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const system of systems) {
-      if (system.parent_id && blocked.has(system.parent_id) && !blocked.has(system.id)) {
-        blocked.add(system.id);
-        grew = true;
-      }
-    }
-  }
-  return blocked;
-}
-
-function SystemEditor({
-  system,
-  systems,
-  categories,
-}: {
-  system: SystemRow;
-  systems: SystemRow[];
-  categories: CategoryRow[];
-}) {
+function SystemEditor({ system }: { system: SystemRow }) {
   const impact = systemImpact(system.id);
-  const ownCategories = categories.filter((category) => category.system_id === system.id);
-  const blocked = nestedIds(system.id, systems);
-  const parents = orderedSystems(systems).filter((item) => !blocked.has(item.id));
+  const parents = systemParentChoices(system.id);
   return (
     <section className="card stack">
-      <form className="form-grid" action={async (formData) => { "use server"; await updateSystemAction(formData); }}>
-        <input type="hidden" name="id" value={system.id} />
-        <input className="input" name="name" defaultValue={system.name} aria-label="System name" />
-        <input className="input" name="description" defaultValue={system.description} aria-label="System description" />
-        <label className="field">
-          <span>Inside</span>
-          <select className="select" name="parentId" defaultValue={system.parent_id || ""} aria-label={`Where ${system.name} sits`}>
-            <option value="">Top level</option>
-            {parents.map((item) => <option key={item.id} value={item.id}>{systemTrail(systems, item.id)}</option>)}
-          </select>
-        </label>
-        <button className="btn btn-small" type="submit">Save system</button>
-      </form>
-      <p className="meta">{impact.techniques} technique links · {impact.categories} categories · {impact.children} nested systems · {system.status}</p>
+      <SystemEditorForm
+        key={system.id}
+        systemId={system.id}
+        name={system.name}
+        description={system.description}
+        parentId={system.parent_id}
+        parents={parents}
+      />
+      <p className="meta">{systemTechniqueCount(system.id, false)} techniques, counting everything inside · {impact.children} systems directly inside · {system.status}</p>
       <div className="row">
         <form action={async () => { "use server"; await archiveSystemAction(system.id, system.status !== "archived"); }}><button className="btn btn-small" type="submit">{system.status === "archived" ? "Restore" : "Archive"}</button></form>
         <form action={async () => { "use server"; await deleteSystemAction(system.id); }}><button className="btn btn-danger btn-small" type="submit">Delete</button></form>
       </div>
-      {ownCategories.map((category) => {
-        const childImpact = categoryImpact(category.id);
-        return (
-          <div key={category.id} className="row">
-            <form className="row" action={async (formData) => { "use server"; await updateCategoryAction(formData); }}>
-              <input type="hidden" name="id" value={category.id} />
-              <input type="hidden" name="systemId" value={category.system_id} />
-              <input className="input" name="name" defaultValue={category.name} aria-label={`Category ${category.name}`} />
-              <button className="btn btn-small" type="submit">Save</button>
-            </form>
-            <span className="meta">{childImpact.techniques} techniques</span>
-            <form action={async () => { "use server"; await archiveCategoryAction(category.id, category.status !== "archived"); }}><button className="btn btn-ghost btn-small" type="submit">{category.status === "archived" ? "Restore" : "Archive"}</button></form>
-            <form action={async () => { "use server"; await deleteCategoryAction(category.id); }}><button className="btn btn-ghost btn-small" type="submit">Delete</button></form>
-          </div>
-        );
-      })}
-      <form className="row" action={async (formData) => { "use server"; await createCategoryAction(formData); }}>
-        <input type="hidden" name="systemId" value={system.id} />
-        <input className="input" name="name" placeholder="New category" aria-label={`New category in ${system.name}`} />
-        <button className="btn btn-small" type="submit">Add category</button>
-      </form>
     </section>
   );
 }

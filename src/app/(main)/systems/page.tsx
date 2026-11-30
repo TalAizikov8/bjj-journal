@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { readerContext } from "@/lib/guard";
-import { listCategories, listSystems, systemTechniqueCount } from "@/lib/services/taxonomy";
+import { listSystems, systemTechniqueCount } from "@/lib/services/taxonomy";
 
 export const dynamic = "force-dynamic";
 
@@ -9,14 +9,13 @@ export default async function SystemsPage() {
   const publishedOnly = !user || user.role === "viewer";
   const allSystems = listSystems();
   const systems = allSystems.filter((system) => !system.parent_id);
-  const categories = listCategories();
   return (
     <div className="stack">
       <header className="page-head">
         <div>
           <div className="kicker">Browse systems</div>
           <h1>Positions, not copies</h1>
-          <p className="lead">A system can sit inside another. Passing can hold Outside passing, and that can hold Throw-by. A technique filed in two places is still one record.</p>
+          <p className="lead">Every shelf is a system inside a system. Guard holds Closed guard. Passing can hold Outside passing, and that can hold Throw-by. A technique filed in the inner shelf still shows when you open the outer one.</p>
         </div>
       </header>
       <div className="system-grid">
@@ -28,7 +27,6 @@ export default async function SystemsPage() {
                 <div className="kicker">{systemTechniqueCount(system.id, publishedOnly)} techniques</div>
                 <h3>{system.name}</h3>
                 <p className="meta">{system.description}</p>
-                <p className="meta">{categories.filter((category) => category.system_id === system.id).slice(0, 4).map((category) => category.name).join(" · ")}</p>
               </Link>
               {children.length ? (
                 <div className="row">

@@ -196,6 +196,17 @@ p { margin: 0; }
   display: flex; gap: 8px; align-items: center; color: var(--ink); background: var(--bg);
   border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px;
 }
+.system-tree {
+  display: flex; flex-direction: column; gap: 2px; max-height: 440px; overflow: auto;
+  padding: 6px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg);
+}
+.system-tree .check {
+  border-color: transparent; border-radius: 10px; width: 100%;
+}
+.system-tree .check:hover, .system-tree .check.on { background: var(--panel); }
+.system-tree .crumb { color: var(--faint); font-size: 12px; }
+.system-tree .home { margin-left: auto; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; opacity: 0; }
+.system-tree .check:hover .home, .system-tree .check:has(input[type="radio"]:checked) .home { opacity: 1; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .filter-pop { position: relative; }
 .filter-pop summary { list-style: none; cursor: pointer; }

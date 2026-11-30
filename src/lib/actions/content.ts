@@ -70,8 +70,6 @@ export async function quickTechniqueAction(input: unknown): Promise<ActionResult
       status: settings.defaultTechniqueStatus,
       systemIds: parsed.systemId ? [parsed.systemId] : [],
       primarySystemId: parsed.systemId || null,
-      categoryIds: parsed.categoryId ? [parsed.categoryId] : [],
-      primaryCategoryId: parsed.categoryId || null,
       tagNames: [],
       relations: [],
     });
