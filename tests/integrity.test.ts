@@ -17,7 +17,7 @@ import {
   removeTechniqueFromClass,
   reorderClassTechniques,
 } from "../src/lib/services/classes";
-import { seedTaxonomyIfEmpty } from "../src/lib/services/taxonomy";
+import { createSystem, seedTaxonomyIfEmpty, systemTechniqueCount, updateSystem } from "../src/lib/services/taxonomy";
 import {
   createTechnique,
   permanentlyDeleteTechnique,
@@ -288,6 +288,24 @@ test("a frame from the video becomes the library still and a later choice replac
     else process.env.MEDIA_LOCAL_DIR = previousDir;
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("a system can sit inside another and the parent still finds its techniques", async () => {
+  const admin = await adminActor();
+  const passing = createSystem(admin, { name: "Passing Shelf", description: "Passes" });
+  const outside = createSystem(admin, { name: "Outside Passing", parentId: passing });
+  const throwBy = createSystem(admin, { name: "Throw By", description: "Throw-bys", parentId: outside });
+  expect(get<{ parent_id: string }>("SELECT parent_id FROM systems WHERE id = ?", [throwBy])?.parent_id).toBe(outside);
+  const created = createTechnique(admin, technique("Knee Slice From Throw By", {
+    systemIds: [throwBy],
+    primarySystemId: throwBy,
+    categoryIds: [],
+    primaryCategoryId: "",
+  }));
+  expect(searchTechniques(admin, { systemIds: [passing] }).items.map((item) => item.id)).toContain(created.id);
+  expect(searchTechniques(admin, { systemIds: [outside] }).items.map((item) => item.id)).toContain(created.id);
+  expect(systemTechniqueCount(passing, false)).toBe(1);
+  expect(() => updateSystem(admin, passing, { name: "Passing Shelf", description: "Passes", parentId: throwBy })).toThrow(/loop/);
 });
 
 test("media signatures reject renamed files", () => {

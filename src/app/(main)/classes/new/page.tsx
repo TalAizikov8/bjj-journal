@@ -3,7 +3,7 @@ import { writerContext } from "@/lib/guard";
 import { todayIso } from "@/lib/format";
 import { one } from "@/lib/query";
 import { getSettings } from "@/lib/settings";
-import { listCategories, listSystems, listTags } from "@/lib/services/taxonomy";
+import { listCategories, listTags, systemChoices } from "@/lib/services/taxonomy";
 import { listUsers } from "@/lib/services/users";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ export default async function NewClassPage({ searchParams }: { searchParams: Pro
         duration={settings.defaultDurationMinutes}
         classTypes={settings.classTypes}
         users={listUsers().filter((person) => person.active)}
-        systems={listSystems().map((item) => ({ id: item.id, name: item.name }))}
+        systems={systemChoices()}
         categories={listCategories().map((item) => ({ id: item.id, name: item.name, systemId: item.system_id }))}
         tags={listTags().map((item) => ({ id: item.id, name: item.name }))}
         giOptions={settings.giOptions}

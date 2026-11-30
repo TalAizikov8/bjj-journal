@@ -149,7 +149,7 @@ export function TechniqueForm({
 
       <section className="card stack" id="filing">
         <div className="kicker">Where it lives</div>
-        <p className="help">A technique can sit in more than one system. The same record is used everywhere.</p>
+        <p className="help">A technique can sit in more than one system. Nested names show the path, such as Passing / Outside passing / Throw-by.</p>
         <div className="checks">
           {systems.map((system) => (
             <label key={system.id} className="check">

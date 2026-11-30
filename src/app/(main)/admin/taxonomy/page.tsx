@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { archiveCategoryAction, archiveSystemAction, createCategoryAction, createSystemAction, deleteCategoryAction, deleteSystemAction, deleteTagAction, updateCategoryAction, updateSystemAction, updateTagAction } from "@/lib/actions/admin";
 import { adminContext } from "@/lib/guard";
-import { categoryImpact, listCategories, listSystems, listTags, systemImpact } from "@/lib/services/taxonomy";
+import { categoryImpact, listCategories, listSystems, listTags, orderedSystems, systemImpact, systemTrail, type CategoryRow, type SystemRow } from "@/lib/services/taxonomy";
 
 export const dynamic = "force-dynamic";
 
@@ -23,48 +23,15 @@ export default async function TaxonomyPage() {
       <form className="card row" action={async (formData) => { "use server"; await createSystemAction(formData); }}>
         <input className="input" name="name" placeholder="New system" required aria-label="New system" />
         <input className="input" name="description" placeholder="What belongs here" aria-label="Description" />
+        <select className="select" name="parentId" defaultValue="" aria-label="Inside">
+          <option value="">Top level</option>
+          {orderedSystems(systems).map((system) => <option key={system.id} value={system.id}>{systemTrail(systems, system.id)}</option>)}
+        </select>
         <button className="btn btn-primary" type="submit">Add system</button>
       </form>
-      {systems.map((system) => {
-        const impact = systemImpact(system.id);
-        const children = categories.filter((category) => category.system_id === system.id);
-        return (
-          <section key={system.id} className="card stack">
-            <form className="form-grid" action={async (formData) => { "use server"; await updateSystemAction(formData); }}>
-              <input type="hidden" name="id" value={system.id} />
-              <input className="input" name="name" defaultValue={system.name} aria-label="System name" />
-              <input className="input" name="description" defaultValue={system.description} aria-label="System description" />
-              <button className="btn btn-small" type="submit">Save system</button>
-            </form>
-            <p className="meta">{impact.techniques} technique links · {impact.categories} categories · {system.status}</p>
-            <div className="row">
-              <form action={async () => { "use server"; await archiveSystemAction(system.id, system.status !== "archived"); }}><button className="btn btn-small" type="submit">{system.status === "archived" ? "Restore" : "Archive"}</button></form>
-              <form action={async () => { "use server"; await deleteSystemAction(system.id); }}><button className="btn btn-danger btn-small" type="submit">Delete</button></form>
-            </div>
-            {children.map((category) => {
-              const childImpact = categoryImpact(category.id);
-              return (
-                <div key={category.id} className="row">
-                  <form className="row" action={async (formData) => { "use server"; await updateCategoryAction(formData); }}>
-                    <input type="hidden" name="id" value={category.id} />
-                    <input type="hidden" name="systemId" value={category.system_id} />
-                    <input className="input" name="name" defaultValue={category.name} aria-label={`Category ${category.name}`} />
-                    <button className="btn btn-small" type="submit">Save</button>
-                  </form>
-                  <span className="meta">{childImpact.techniques} techniques</span>
-                  <form action={async () => { "use server"; await archiveCategoryAction(category.id, category.status !== "archived"); }}><button className="btn btn-ghost btn-small" type="submit">{category.status === "archived" ? "Restore" : "Archive"}</button></form>
-                  <form action={async () => { "use server"; await deleteCategoryAction(category.id); }}><button className="btn btn-ghost btn-small" type="submit">Delete</button></form>
-                </div>
-              );
-            })}
-            <form className="row" action={async (formData) => { "use server"; await createCategoryAction(formData); }}>
-              <input type="hidden" name="systemId" value={system.id} />
-              <input className="input" name="name" placeholder="New category" aria-label={`New category in ${system.name}`} />
-              <button className="btn btn-small" type="submit">Add category</button>
-            </form>
-          </section>
-        );
-      })}
+      {systems.filter((system) => !system.parent_id || !systems.some((item) => item.id === system.parent_id)).map((system) => (
+        <SystemEditor key={system.id} system={system} systems={systems} categories={categories} depth={0} />
+      ))}
       <section className="card stack">
         <h2>Tags</h2>
         {tags.map((tag) => (
@@ -78,5 +45,82 @@ export default async function TaxonomyPage() {
         {tags.length === 0 ? <p className="meta">Tags appear when you type them on a technique.</p> : null}
       </section>
     </div>
+  );
+}
+
+function nestedIds(systemId: string, systems: SystemRow[]) {
+  const blocked = new Set<string>([systemId]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const system of systems) {
+      if (system.parent_id && blocked.has(system.parent_id) && !blocked.has(system.id)) {
+        blocked.add(system.id);
+        grew = true;
+      }
+    }
+  }
+  return blocked;
+}
+
+function SystemEditor({
+  system,
+  systems,
+  categories,
+  depth,
+}: {
+  system: SystemRow;
+  systems: SystemRow[];
+  categories: CategoryRow[];
+  depth: number;
+}) {
+  const impact = systemImpact(system.id);
+  const children = systems.filter((item) => item.parent_id === system.id);
+  const ownCategories = categories.filter((category) => category.system_id === system.id);
+  const blocked = nestedIds(system.id, systems);
+  const parents = orderedSystems(systems).filter((item) => !blocked.has(item.id));
+  return (
+    <section className="card stack" style={depth ? { marginLeft: Math.min(depth, 4) * 18 } : undefined}>
+      <form className="form-grid" action={async (formData) => { "use server"; await updateSystemAction(formData); }}>
+        <input type="hidden" name="id" value={system.id} />
+        <input className="input" name="name" defaultValue={system.name} aria-label="System name" />
+        <input className="input" name="description" defaultValue={system.description} aria-label="System description" />
+        <label className="field">
+          <span>Inside</span>
+          <select className="select" name="parentId" defaultValue={system.parent_id || ""} aria-label={`Where ${system.name} sits`}>
+            <option value="">Top level</option>
+            {parents.map((item) => <option key={item.id} value={item.id}>{systemTrail(systems, item.id)}</option>)}
+          </select>
+        </label>
+        <button className="btn btn-small" type="submit">Save system</button>
+      </form>
+      <p className="meta">{impact.techniques} technique links · {impact.categories} categories · {impact.children} nested systems · {system.status}</p>
+      <div className="row">
+        <form action={async () => { "use server"; await archiveSystemAction(system.id, system.status !== "archived"); }}><button className="btn btn-small" type="submit">{system.status === "archived" ? "Restore" : "Archive"}</button></form>
+        <form action={async () => { "use server"; await deleteSystemAction(system.id); }}><button className="btn btn-danger btn-small" type="submit">Delete</button></form>
+      </div>
+      {ownCategories.map((category) => {
+        const childImpact = categoryImpact(category.id);
+        return (
+          <div key={category.id} className="row">
+            <form className="row" action={async (formData) => { "use server"; await updateCategoryAction(formData); }}>
+              <input type="hidden" name="id" value={category.id} />
+              <input type="hidden" name="systemId" value={category.system_id} />
+              <input className="input" name="name" defaultValue={category.name} aria-label={`Category ${category.name}`} />
+              <button className="btn btn-small" type="submit">Save</button>
+            </form>
+            <span className="meta">{childImpact.techniques} techniques</span>
+            <form action={async () => { "use server"; await archiveCategoryAction(category.id, category.status !== "archived"); }}><button className="btn btn-ghost btn-small" type="submit">{category.status === "archived" ? "Restore" : "Archive"}</button></form>
+            <form action={async () => { "use server"; await deleteCategoryAction(category.id); }}><button className="btn btn-ghost btn-small" type="submit">Delete</button></form>
+          </div>
+        );
+      })}
+      <form className="row" action={async (formData) => { "use server"; await createCategoryAction(formData); }}>
+        <input type="hidden" name="systemId" value={system.id} />
+        <input className="input" name="name" placeholder="New category" aria-label={`New category in ${system.name}`} />
+        <button className="btn btn-small" type="submit">Add category</button>
+      </form>
+      {children.map((child) => <SystemEditor key={child.id} system={child} systems={systems} categories={categories} depth={depth + 1} />)}
+    </section>
   );
 }

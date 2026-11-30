@@ -6,7 +6,7 @@ import { techniqueNamesByClass } from "@/lib/services/classes";
 import { searchClasses } from "@/lib/services/catalogue";
 import { preference } from "@/lib/settings";
 import { labelFor } from "@/lib/settings";
-import { listSystems } from "@/lib/services/taxonomy";
+import { systemChoices } from "@/lib/services/taxonomy";
 import { rememberViewAction } from "@/lib/actions/content";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +38,7 @@ export default async function ClassesPage({ searchParams }: { searchParams: Prom
     pageSize: 120,
   }).items;
   const names = techniqueNamesByClass(classes.map((item) => item.id));
-  const systems = listSystems();
+  const systems = systemChoices();
   const days = view === "month" ? monthGrid(anchor, settings.weekStartsOn) : weekDays(anchor, settings.weekStartsOn);
   const labels = weekdayLabels(settings.weekStartsOn);
   const prev = view === "month" ? addDays(anchor, -30) : addDays(anchor, -7);

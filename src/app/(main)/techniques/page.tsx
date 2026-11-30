@@ -6,7 +6,7 @@ import { canWrite, readerContext } from "@/lib/guard";
 import { many, one, pageNumber } from "@/lib/query";
 import { savedViews, searchClasses, searchTechniques } from "@/lib/services/catalogue";
 import { labelFor } from "@/lib/settings";
-import { listCategories, listSystems, listTags } from "@/lib/services/taxonomy";
+import { listCategories, listTags, systemChoices } from "@/lib/services/taxonomy";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +15,7 @@ export default async function TechniquesPage({ searchParams }: { searchParams: P
   const { user, settings } = await readerContext();
   const filters = techniqueFilters(params, settings);
   const result = searchTechniques(user, filters);
-  const systems = listSystems();
+  const systems = systemChoices();
   const categories = listCategories();
   const tags = listTags();
   const recentClasses = canWrite(user) ? searchClasses(user, { pageSize: 8 }).items : [];

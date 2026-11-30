@@ -1,6 +1,6 @@
 import { TAXONOMY } from "../content/taxonomy";
 import { audit } from "../audit";
-import { all, countOf, get, run, tx } from "../db";
+import { all, countOf, get, placeholders, run, tx } from "../db";
 import { PermissionError, ValidationError, isForeignKeyConstraint, isUniqueConstraint } from "../errors";
 import { newId, nowIso, slugify, uniqueSlug } from "../slug";
 import type { Actor } from "../types";
@@ -73,19 +73,82 @@ export function listTags() {
   );
 }
 
+export function systemTrail(systems: { id: string; name: string; parent_id: string | null }[], id: string) {
+  const byId = new Map(systems.map((system) => [system.id, system]));
+  const names: string[] = [];
+  let current = byId.get(id);
+  const seen = new Set<string>();
+  while (current && !seen.has(current.id)) {
+    seen.add(current.id);
+    names.unshift(current.name);
+    current = current.parent_id ? byId.get(current.parent_id) : undefined;
+  }
+  return names.join(" / ");
+}
+
+export function orderedSystems(systems: SystemRow[]) {
+  const ordered: SystemRow[] = [];
+  const children = new Map<string | null, SystemRow[]>();
+  for (const system of systems) {
+    const parent = system.parent_id && systems.some((item) => item.id === system.parent_id) ? system.parent_id : null;
+    const list = children.get(parent) || [];
+    list.push(system);
+    children.set(parent, list);
+  }
+  const walk = (parentId: string | null) => {
+    for (const system of children.get(parentId) || []) {
+      ordered.push(system);
+      walk(system.id);
+    }
+  };
+  walk(null);
+  return ordered;
+}
+
+export function systemChoices(options?: { includeArchived?: boolean }) {
+  const systems = listSystems(options);
+  return orderedSystems(systems).map((system) => ({
+    id: system.id,
+    name: systemTrail(systems, system.id),
+  }));
+}
+
+export function ancestorSystems(systemId: string) {
+  const systems = listSystems({ includeArchived: true });
+  const byId = new Map(systems.map((system) => [system.id, system]));
+  const chain: SystemRow[] = [];
+  let parentId = byId.get(systemId)?.parent_id ?? null;
+  const seen = new Set<string>();
+  while (parentId && !seen.has(parentId)) {
+    seen.add(parentId);
+    const parent = byId.get(parentId);
+    if (!parent) break;
+    chain.unshift(parent);
+    parentId = parent.parent_id;
+  }
+  return chain;
+}
+
+export function systemFamilyIds(systemId: string) {
+  const systems = listSystems({ includeArchived: true });
+  return [systemId, ...childrenOfSystem(systemId, systems)];
+}
+
 export function systemTechniqueCount(systemId: string, publishedOnly: boolean) {
   const status = publishedOnly ? "t.status = 'published'" : "t.status != 'archived'";
+  const ids = systemFamilyIds(systemId);
+  const marks = placeholders(ids.length);
   return countOf(
     `SELECT COUNT(DISTINCT t.id) AS total FROM techniques t
      WHERE ${status} AND (
-       EXISTS (SELECT 1 FROM technique_systems ts WHERE ts.technique_id = t.id AND ts.system_id = ?)
+       EXISTS (SELECT 1 FROM technique_systems ts WHERE ts.technique_id = t.id AND ts.system_id IN (${marks}))
        OR EXISTS (
          SELECT 1 FROM technique_categories tc
          JOIN categories c ON c.id = tc.category_id
-         WHERE tc.technique_id = t.id AND c.system_id = ?
+         WHERE tc.technique_id = t.id AND c.system_id IN (${marks})
        )
      )`,
-    [systemId, systemId],
+    [...ids, ...ids],
   );
 }
 
@@ -141,6 +204,9 @@ export function updateSystem(actor: Actor, id: string, input: { name: string; de
   const systems = listSystems({ includeArchived: true });
   if (input.parentId && childrenOfSystem(id, systems).includes(input.parentId)) {
     throw new ValidationError("That move would create a loop.");
+  }
+  if (input.parentId && categoryDepth(input.parentId, systems.map((system) => ({ ...system, system_id: "", parent_id: system.parent_id }))) >= 6) {
+    throw new ValidationError("That system is nested too deeply.");
   }
   const name = input.name.trim();
   if (name.length < 2) throw new ValidationError("Give the system a name.", { name: "Give the system a name." });

@@ -3,7 +3,7 @@ import { ClassForm } from "@/components/class-form";
 import { writerContext } from "@/lib/guard";
 import { classInstructors, classTechniques, getClass } from "@/lib/services/classes";
 import { getSettings } from "@/lib/settings";
-import { listCategories, listSystems, listTags } from "@/lib/services/taxonomy";
+import { listCategories, listTags, systemChoices } from "@/lib/services/taxonomy";
 import { listUsers } from "@/lib/services/users";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,7 @@ export default async function EditClassPage({ params }: { params: Promise<{ id: 
         duration={settings.defaultDurationMinutes}
         classTypes={settings.classTypes}
         users={listUsers().filter((person) => person.active)}
-        systems={listSystems().map((row) => ({ id: row.id, name: row.name }))}
+        systems={systemChoices()}
         categories={listCategories().map((row) => ({ id: row.id, name: row.name, systemId: row.system_id }))}
         tags={listTags().map((row) => ({ id: row.id, name: row.name }))}
         giOptions={settings.giOptions}

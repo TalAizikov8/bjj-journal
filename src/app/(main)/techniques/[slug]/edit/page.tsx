@@ -9,7 +9,7 @@ import { VIDEO_TYPES } from "@/lib/constants";
 import { getSettings } from "@/lib/settings";
 import { directUploads } from "@/lib/storage";
 import { listImages, listVideos } from "@/lib/services/media";
-import { listCategories, listSystems } from "@/lib/services/taxonomy";
+import { listCategories, systemChoices } from "@/lib/services/taxonomy";
 import { requireVisibleTechnique, techniqueChoices, techniqueRelations, techniqueTaxonomy } from "@/lib/services/techniques";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +40,7 @@ export default async function EditTechniquePage({ params }: { params: Promise<{ 
       </header>
       <TechniqueForm
         techniqueId={technique.id}
-        systems={listSystems({ includeArchived: true }).map((item) => ({ id: item.id, name: item.name }))}
+        systems={systemChoices({ includeArchived: true })}
         categories={listCategories({ includeArchived: true }).map((item) => ({ id: item.id, name: item.name, systemId: item.system_id }))}
         techniques={techniqueChoices(user)}
         giOptions={settings.giOptions}

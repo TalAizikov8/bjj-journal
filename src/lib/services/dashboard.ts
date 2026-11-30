@@ -40,11 +40,13 @@ export function dashboardData(actor: Actor | null) {
      WHERE ${techniqueWhere}
      ORDER BY created_at DESC LIMIT 6`,
   );
-  const systems = listSystems()
+  const allSystems = listSystems();
+  const systems = allSystems
     .filter((system) => !system.parent_id)
     .map((system) => ({
       ...system,
       count: systemTechniqueCount(system.id, publicOnly),
+      children: allSystems.filter((child) => child.parent_id === system.id).map((child) => child.name),
     }));
   const classCount = counts.classes;
   const monthStart = `${today.slice(0, 7)}-01`;

@@ -1,7 +1,7 @@
 import { TechniqueForm } from "@/components/technique-form";
 import { writerContext } from "@/lib/guard";
 import { getSettings } from "@/lib/settings";
-import { listCategories, listSystems } from "@/lib/services/taxonomy";
+import { listCategories, systemChoices } from "@/lib/services/taxonomy";
 import { techniqueChoices } from "@/lib/services/techniques";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export default async function NewTechniquePage() {
         </div>
       </header>
       <TechniqueForm
-        systems={listSystems().map((item) => ({ id: item.id, name: item.name }))}
+        systems={systemChoices()}
         categories={listCategories().map((item) => ({ id: item.id, name: item.name, systemId: item.system_id }))}
         techniques={techniqueChoices(user)}
         giOptions={settings.giOptions}
