@@ -30,7 +30,11 @@ export default async function SystemsPage() {
               </Link>
               {children.length ? (
                 <div className="row">
-                  {children.map((child) => <Link key={child.id} className="chip" href={`/systems/${child.slug}`}>{child.name}</Link>)}
+                  {children.map((child) => (
+                    <Link key={child.id} className="chip" href={`/systems/${child.slug}`}>
+                      {child.name} · {systemTechniqueCount(child.id, publishedOnly)}
+                    </Link>
+                  ))}
                 </div>
               ) : null}
             </article>

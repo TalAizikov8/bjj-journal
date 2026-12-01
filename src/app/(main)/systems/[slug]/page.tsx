@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { readerContext } from "@/lib/guard";
 import { searchTechniques } from "@/lib/services/catalogue";
-import { ancestorSystems, findSystemBySlug, listSystems } from "@/lib/services/taxonomy";
+import { ancestorSystems, findSystemBySlug, listSystems, systemTechniqueCount } from "@/lib/services/taxonomy";
 import { labelFor } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +15,7 @@ export default async function SystemPage({
   searchParams: Promise<{ all?: string }>;
 }) {
   const { user, settings } = await readerContext();
+  const publishedOnly = !user || user.role === "viewer";
   const { slug } = await params;
   const { all } = await searchParams;
   const showAll = all === "1";
@@ -49,10 +50,19 @@ export default async function SystemPage({
               return (
                 <article key={child.id} className="system-card stack">
                   <Link href={`/systems/${child.slug}`}>
+                    <div className="kicker">{systemTechniqueCount(child.id, publishedOnly)} techniques</div>
                     <h3>{child.name}</h3>
                     <p className="meta">{child.description}</p>
                   </Link>
-                  {nested.length ? <div className="row">{nested.map((item) => <Link key={item.id} className="chip" href={`/systems/${item.slug}`}>{item.name}</Link>)}</div> : null}
+                  {nested.length ? (
+                    <div className="row">
+                      {nested.map((item) => (
+                        <Link key={item.id} className="chip" href={`/systems/${item.slug}`}>
+                          {item.name} · {systemTechniqueCount(item.id, publishedOnly)}
+                        </Link>
+                      ))}
+                    </div>
+                  ) : null}
                 </article>
               );
             })}
