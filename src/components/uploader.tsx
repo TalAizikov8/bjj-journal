@@ -20,7 +20,8 @@ export function Uploader({
   accept: string;
   maxMb: number;
   extra?: Record<string, string>;
-  direct?: boolean;
+  /** "blob" (or true) sends files straight to Vercel Blob, "s3" straight to the S3/R2 bucket. */
+  direct?: boolean | "blob" | "s3";
   captureStill?: boolean;
 }) {
   const router = useRouter();
@@ -53,6 +54,18 @@ export function Uploader({
     }
     setError("");
     setProgress(0);
+    if (direct === "s3") {
+      try {
+        await sendToBucket(file);
+        setProgress(null);
+        if (kind === "video") await takeStill(file);
+        router.refresh();
+      } catch (uploadError) {
+        setProgress(null);
+        setError(uploadError instanceof Error && uploadError.message ? uploadError.message : "The upload failed before it finished. You can try again.");
+      }
+      return;
+    }
     if (direct) {
       try {
         const { upload } = await import("@vercel/blob/client");
@@ -121,6 +134,35 @@ export function Uploader({
       }
     };
     xhr.send(data);
+  }
+
+  async function sendToBucket(file: File) {
+    const contentType = file.type || (kind === "video" ? (/\.webm$/i.test(file.name) ? "video/webm" : "video/mp4") : "image/jpeg");
+    const start = await fetch("/api/s3-upload", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ techniqueId, kind, filename: file.name, contentType, size: file.size }),
+    });
+    const signed = await start.json().catch(() => ({})) as { key?: string; url?: string; headers?: Record<string, string>; error?: string };
+    if (!start.ok || !signed.url || !signed.key) throw new Error(signed.error || "The upload did not start.");
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", signed.url!);
+      for (const [name, value] of Object.entries(signed.headers || {})) xhr.setRequestHeader(name, value);
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) setProgress(Math.round((event.loaded / event.total) * 100));
+      };
+      xhr.onerror = () => reject(new Error("The upload failed before it finished. Check the storage CORS settings, then try again."));
+      xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error("Storage refused the upload. You can try again.")));
+      xhr.send(file);
+    });
+    const response = await fetch("/api/upload/complete", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ pathname: signed.key, provider: "s3", techniqueId, kind, filename: file.name, ...extra }),
+    });
+    const body = await response.json().catch(() => ({})) as { error?: string };
+    if (!response.ok) throw new Error(body.error || "The upload was rejected.");
   }
 
   return (

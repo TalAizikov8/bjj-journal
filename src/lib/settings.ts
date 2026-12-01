@@ -1,4 +1,5 @@
 import { all, get, run, tx } from "./db";
+import { missingS3Env } from "./s3";
 import { nowIso } from "./slug";
 import type { GiStatus, LabeledValue, PublicSettings, SortKey, TechniqueStatus, ClassStatus } from "./types";
 
@@ -190,18 +191,13 @@ export function storageStatus() {
     };
   }
   if (provider === "s3") {
-    const missing = [
-      "MEDIA_STORAGE_BUCKET",
-      "MEDIA_STORAGE_REGION",
-      "MEDIA_STORAGE_ACCESS_KEY_ID",
-      "MEDIA_STORAGE_SECRET_ACCESS_KEY",
-    ].filter((key) => !process.env[key]);
+    const missing = missingS3Env();
     return {
       provider: "s3" as const,
-      ready: false,
+      ready: missing.length === 0,
       detail: missing.length
         ? `S3 is selected, but ${missing.join(", ")} is not set. Uploads are refused rather than saved on local disk.`
-        : "S3 credentials are present, but this build does not upload to S3 yet. Uploads are refused. See SETUP.md.",
+        : "Files are stored in an S3-compatible bucket (Cloudflare R2). Browsers upload and play them directly with short-lived signed links, so video does not pass through this server.",
     };
   }
   return {

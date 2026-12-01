@@ -18,6 +18,8 @@ function mountVideo(src: string) {
   video.defaultMuted = true;
   video.playsInline = true;
   video.preload = "auto";
+  // Bucket-hosted videos are cross-origin after the redirect; CORS keeps the canvas readable.
+  if (!src.startsWith("blob:")) video.crossOrigin = "anonymous";
   video.src = src;
   video.style.cssText = "position:fixed;left:-2400px;top:0;width:640px;height:360px;opacity:0.01;pointer-events:none";
   document.body.appendChild(video);

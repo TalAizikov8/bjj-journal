@@ -6,7 +6,7 @@ import { parseJson } from "../json";
 import type { DetectedMedia } from "../media-sniff";
 import { imageByteLimit, videoByteLimit } from "../settings";
 import { newId, nowIso } from "../slug";
-import { queueDeletion, saveBuffer } from "../storage";
+import { queueDeletion, saveBuffer, type StorageProvider } from "../storage";
 import type { Actor, TimestampNote, VideoType } from "../types";
 
 function assertWrite(actor: Actor) {
@@ -72,7 +72,7 @@ export function addVideo(
     description?: string;
     originalFilename: string;
     buffer?: Buffer;
-    savedFile?: { key: string; provider: "local" | "blob"; size: number };
+    savedFile?: { key: string; provider: StorageProvider; size: number };
     detected: Extract<DetectedMedia, { kind: "video" }>;
     replaceVideoId?: string | null;
   },
@@ -196,7 +196,7 @@ export function addImage(
     altText: string;
     originalFilename: string;
     buffer?: Buffer;
-    savedFile?: { key: string; provider: "local" | "blob"; size: number };
+    savedFile?: { key: string; provider: StorageProvider; size: number };
     detected: Extract<DetectedMedia, { kind: "image" }>;
     makeCover?: boolean;
     /** Save the image only when the technique has no library still yet. */

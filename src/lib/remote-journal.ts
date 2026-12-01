@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { BlobNotFoundError, del, get, head, put } from "@vercel/blob";
 import { checkpointDb, clearJournalDirty, closeDb, databaseFile, journalDirty, markJournalDirty } from "./db";
-import { flushBlobDeletions } from "./storage";
+import { flushRemoteDeletions } from "./storage";
 
 const JOURNAL_KEY = "journal/app.db";
 const LOCK_KEY = "journal/lock";
@@ -66,8 +66,8 @@ async function doPull() {
 }
 
 export async function persistJournal() {
+  await flushRemoteDeletions();
   if (!journalIsRemote()) return;
-  await flushBlobDeletions();
   if (!journalDirty()) return;
   const owner = await acquireLock();
   try {

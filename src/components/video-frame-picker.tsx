@@ -70,6 +70,9 @@ export function VideoFramePicker({
     <div className="stack">
       <video
         ref={videoRef}
+        // Media in an S3/R2 bucket is cross-origin after the redirect. Asking for CORS keeps
+        // the canvas readable so a frame can be saved as the still.
+        crossOrigin="anonymous"
         src={src}
         controls
         playsInline

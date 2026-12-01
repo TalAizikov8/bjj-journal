@@ -46,11 +46,12 @@ Every variable is listed in `.env.example`.
 | `MEDIA_LOCAL_DIR` | No | Upload folder when the provider is local |
 | `MAX_VIDEO_UPLOAD_MB` | No | Hard ceiling. Settings can choose a lower number, never a higher one |
 | `MAX_IMAGE_UPLOAD_MB` | No | Same, for images |
-| `MEDIA_STORAGE_*` | Only for S3 | Bucket credentials. Do not put these in the database |
+| `MEDIA_STORAGE_*` | Only for S3 | Bucket, endpoint and keys (Cloudflare R2 works). Do not put these in the database |
+| `MEDIA_SIGNED_URL_TTL_SECONDS` | No | Lifetime of a signed playback link. Default 3600 |
 | `EMAIL_PROVIDER`, `EMAIL_FROM_ADDRESS` | No | Reserved. Mail is not sent |
 | `SEED_DEMO` | No | `true` loads the labeled example library once |
 
-If `MEDIA_STORAGE_PROVIDER=s3`, uploads are refused. They are not quietly saved on local disk. The S3 driver is not implemented. To use a bucket later, implement `src/lib/storage.ts` against the S3 API and keep the same `save` / `delete` / `read` boundary. Do not fall back to local when S3 is selected.
+If `MEDIA_STORAGE_PROVIDER=s3`, files go to an S3-compatible bucket such as Cloudflare R2. The browser uploads with a signed PUT and plays with a signed GET, so video never passes through the server. If a bucket variable is missing, uploads are refused. They are not quietly saved on local disk. The README has the R2 setup, the CORS rules and the Blob-to-R2 migration script.
 
 ## What gets created
 
@@ -104,5 +105,5 @@ The live site keeps the journal and the videos in a private Vercel Blob store. S
 - “Position” is the system and category tree. There is no second position list.
 - Email notifications are not sent.
 - The public site's free store is about 1 GB for the database and videos together.
-- S3-compatible storage is a boundary only. It refuses uploads until a driver is added.
+- S3-compatible storage needs the bucket CORS rules in the README, or browser uploads and still capture fail.
 - Playback position is remembered in the browser, not on the server.
