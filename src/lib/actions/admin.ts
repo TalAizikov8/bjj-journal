@@ -8,7 +8,7 @@ import { slugify } from "../slug";
 import { getSettings, saveSettings } from "../settings";
 import { importPortable } from "../services/portable";
 import { persistJournal } from "../remote-journal";
-import { flushBlobDeletions, retryPendingDeletions } from "../storage";
+import { flushRemoteDeletions, retryPendingDeletions } from "../storage";
 import {
   archiveSystem,
   createSystem,
@@ -210,7 +210,7 @@ export async function retryCleanupAction(): Promise<ActionResult> {
   try {
     const admin = await adminContext();
     const result = retryPendingDeletions(admin.id);
-    await flushBlobDeletions();
+    await flushRemoteDeletions();
     const left = countOf("SELECT COUNT(*) AS total FROM media_deletions WHERE status = 'pending'");
     const deleted = Math.max(0, result.pending - left);
     return { ok: true, message: `Cleaned ${deleted} of ${result.pending} pending files.` };

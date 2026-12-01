@@ -2,6 +2,7 @@ import fs from "fs";
 import { Readable } from "stream";
 import { get } from "@vercel/blob";
 import { ensureAppReady } from "@/lib/bootstrap";
+import { presignGet, signedGetTtlSeconds } from "@/lib/s3";
 import { getSettings } from "@/lib/settings";
 import { getCurrentUser } from "@/lib/session";
 import { getImageFile, getVideoFile } from "@/lib/services/media";
@@ -18,12 +19,13 @@ export async function GET(request: Request, context: { params: Promise<{ kind: s
   const user = await getCurrentUser();
   if (!user && settings.browsePolicy !== "public") return new Response("Sign in required", { status: 401 });
   const record = kind === "videos" ? getVideoFile(id) : kind === "images" ? getImageFile(id) : undefined;
-  if (!record || (record.storage_provider !== "local" && record.storage_provider !== "blob")) {
+  if (!record || !["local", "blob", "s3"].includes(record.storage_provider)) {
     return new Response("File unavailable", { status: 404 });
   }
   const technique = getTechniqueRow(record.technique_id);
   const canSeeDraft = Boolean(user && user.role !== "viewer");
   if (!technique || (technique.status === "draft" && !canSeeDraft)) return new Response("File unavailable", { status: 404 });
+  if (record.storage_provider === "s3") return redirectToBucket(record.storage_key, record.mime_type);
   if (record.storage_provider === "blob") return streamBlob(request, record.storage_key, record.mime_type, record.file_size);
   const info = fileInfo(record.storage_key);
   if (!info) return new Response("The file is missing from storage.", { status: 404 });
@@ -55,6 +57,26 @@ export async function GET(request: Request, context: { params: Promise<{ kind: s
       "Cache-Control": "private, max-age=3600",
     },
   });
+}
+
+// The file never passes through this function: the browser follows a short-lived
+// signed link to the bucket, which answers Range requests for seeking itself.
+async function redirectToBucket(key: string, mime: string) {
+  try {
+    const ttl = signedGetTtlSeconds();
+    const url = await presignGet(key, { contentType: mime, expiresIn: ttl });
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: url,
+        // Let the browser reuse the redirect briefly, well inside the link's lifetime.
+        "Cache-Control": `private, max-age=${Math.min(300, Math.floor(ttl / 4))}`,
+      },
+    });
+  } catch (error) {
+    console.error(JSON.stringify({ level: "error", msg: error instanceof Error ? error.message : "s3 sign failed" }));
+    return new Response("File unavailable", { status: 503 });
+  }
 }
 
 async function streamBlob(request: Request, key: string, mime: string, fallbackSize: number) {

@@ -3,9 +3,11 @@ import path from "path";
 import { BlobNotFoundError, del, put } from "@vercel/blob";
 import { audit } from "./audit";
 import { all, run } from "./db";
+import { deleteObject, missingS3Env, putObject, s3Configured } from "./s3";
 import { newId, nowIso } from "./slug";
 
-export type StoredFile = { key: string; provider: "local" | "blob"; size: number };
+export type StorageProvider = "local" | "blob" | "s3";
+export type StoredFile = { key: string; provider: StorageProvider; size: number };
 
 export class StorageError extends Error {
   constructor(message: string) {
@@ -32,9 +34,13 @@ export function assertStorageReady() {
     return;
   }
   if (provider === "s3") {
-    throw new StorageError(
-      "S3 storage is selected, but this server is not uploading to a bucket. The file was not saved on local disk instead. Set MEDIA_STORAGE_PROVIDER=local, or follow SETUP.md before sending real footage to cloud storage.",
-    );
+    const missing = missingS3Env();
+    if (missing.length) {
+      throw new StorageError(
+        `S3 storage is selected, but ${missing.join(", ")} is not set. The file was not saved on local disk instead.`,
+      );
+    }
+    return;
   }
   throw new StorageError(`Storage provider "${provider}" is not available. The file was not saved.`);
 }
@@ -63,7 +69,7 @@ function newKey(folder: "videos" | "images", extension: string) {
 
 export function saveBuffer(buffer: Buffer, extension: string, folder: "videos" | "images") {
   assertStorageReady();
-  if (storageProvider() === "blob") {
+  if (storageProvider() === "blob" || storageProvider() === "s3") {
     throw new StorageError("Send this file directly to storage. The server did not keep a copy.");
   }
   const key = newKey(folder, extension);
@@ -81,14 +87,41 @@ export async function saveLocalFile(sourcePath: string, extension: string, folde
     await put(key, body, { access: "private", addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 60 * 60 });
     return { key, provider: "blob", size: body.length };
   }
+  if (storageProvider() === "s3") {
+    const body = fs.readFileSync(sourcePath);
+    await putObject(key, body, contentTypeFor(extension));
+    return { key, provider: "s3", size: body.length };
+  }
   const full = safeJoin(storageRoot(), key);
   fs.mkdirSync(path.dirname(full), { recursive: true });
   fs.copyFileSync(sourcePath, full);
   return { key, provider: "local", size: fs.statSync(full).size };
 }
 
-export function directUploads() {
-  return storageProvider() === "blob";
+function contentTypeFor(extension: string) {
+  const types: Record<string, string> = {
+    mp4: "video/mp4",
+    webm: "video/webm",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    webp: "image/webp",
+    gif: "image/gif",
+  };
+  return types[extension.toLowerCase()] || "application/octet-stream";
+}
+
+/** How the browser should send large files: straight to Blob, straight to S3/R2, or through this server. */
+export function directUploads(): "blob" | "s3" | false {
+  const provider = storageProvider();
+  if (provider === "blob" || provider === "s3") return provider;
+  return false;
+}
+
+/** Keys for files the browser sends straight to S3/R2. */
+export function newDirectKey(folder: "videos" | "images", techniqueId: string, filename: string) {
+  const safe = filename.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/\.{2,}/g, ".").replace(/^[.-]+/, "").slice(0, 80) || "upload";
+  return assertBlobMediaKey(path.posix.join(folder, techniqueId, `${crypto.randomUUID()}-${safe}`));
 }
 
 export function assertBlobMediaKey(key: string) {
@@ -128,7 +161,8 @@ export function cleanupDeletion(id: string, actorId: string | null) {
   )[0];
   if (!row) return false;
   try {
-    if (row.storage_provider === "blob") return false;
+    // Remote files are removed by flushRemoteDeletions, which can await the network.
+    if (row.storage_provider === "blob" || row.storage_provider === "s3") return false;
     if (row.storage_provider !== "local") {
       throw new StorageError("This file is not on local disk, so it was left in the cleanup queue.");
     }
@@ -151,6 +185,27 @@ export function retryPendingDeletions(actorId: string | null) {
     if (cleanupDeletion(row.id, actorId)) deleted += 1;
   }
   return { pending: pending.length, deleted };
+}
+
+/** Removes queued Blob and S3/R2 files. Each provider is skipped when its credentials are absent. */
+export async function flushRemoteDeletions() {
+  if (process.env.BLOB_READ_WRITE_TOKEN) await flushBlobDeletions();
+  if (s3Configured()) await flushS3Deletions();
+}
+
+async function flushS3Deletions() {
+  const pending = all<{ id: string; storage_key: string }>(
+    "SELECT id, storage_key FROM media_deletions WHERE status = 'pending' AND storage_provider = 's3'",
+  );
+  for (const row of pending) {
+    try {
+      await deleteObject(row.storage_key);
+      run("UPDATE media_deletions SET status = 'deleted', deleted_at = ?, error = '' WHERE id = ?", [nowIso(), row.id]);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Cleanup failed";
+      run("UPDATE media_deletions SET error = ? WHERE id = ?", [message, row.id]);
+    }
+  }
 }
 
 export async function flushBlobDeletions() {
