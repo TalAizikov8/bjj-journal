@@ -1,0 +1,127 @@
+// TEMPORARY one-off route that copies media from Vercel Blob to R2 using the
+// deployment's own credentials. Guarded by a secret header (only its hash is here).
+// It is removed right after the migration.
+import crypto from "node:crypto";
+import { get as blobGet, head, list } from "@vercel/blob";
+import { NextResponse } from "next/server";
+import { ensureAppReady } from "@/lib/bootstrap";
+import { all, run, tx } from "@/lib/db";
+import { persistJournal, pullJournal } from "@/lib/remote-journal";
+import { headObject, putObject } from "@/lib/s3";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+export const maxDuration = 300;
+
+const TOKEN_SHA256 = "bc1f93d4da3db23b34e782c1b6c094c99652fe5e12342b4c75f9fe25cedd4b1f";
+const TYPES: Record<string, string> = { mp4: "video/mp4", webm: "video/webm", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" };
+
+function authorised(request: Request) {
+  const given = crypto.createHash("sha256").update(request.headers.get("x-ops-token") || "").digest("hex");
+  const a = Buffer.from(given);
+  const b = Buffer.from(TOKEN_SHA256);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+async function listBlobs() {
+  const out: { key: string; size: number }[] = [];
+  for (const prefix of ["videos/", "images/"]) {
+    let cursor: string | undefined;
+    do {
+      const page = await list({ prefix, cursor, limit: 1000 });
+      out.push(...page.blobs.map((b) => ({ key: b.pathname, size: b.size })));
+      cursor = page.hasMore ? page.cursor : undefined;
+    } while (cursor);
+  }
+  return out;
+}
+
+export async function POST(request: Request) {
+  if (!authorised(request)) return new NextResponse("Not found", { status: 404 });
+  const body = (await request.json().catch(() => ({}))) as { action?: string; budgetMs?: number };
+  try {
+    if (body.action === "plan") {
+      const blobs = await listBlobs();
+      let inR2 = 0;
+      let bytes = 0;
+      for (const b of blobs) {
+        bytes += b.size;
+        const h = await headObject(b.key);
+        if (h && h.size === b.size) inR2 += 1;
+      }
+      await ensureAppReady();
+      const rows = all<{ tbl: string; provider: string; n: number }>(
+        "SELECT 'videos' AS tbl, storage_provider AS provider, COUNT(*) AS n FROM technique_videos GROUP BY storage_provider UNION ALL SELECT 'images', storage_provider, COUNT(*) FROM technique_media GROUP BY storage_provider",
+      );
+      return NextResponse.json({ blobFiles: blobs.length, bytes, alreadyInR2: inR2, rows });
+    }
+    if (body.action === "backup") {
+      const got = await blobGet("journal/app.db", { access: "private", useCache: false });
+      if (!got?.stream) return NextResponse.json({ error: "no journal" }, { status: 500 });
+      const bytes = Buffer.from(await new Response(got.stream).arrayBuffer());
+      const key = `backups/app-${new Date().toISOString().replace(/[:.]/g, "-")}.db`;
+      await putObject(key, bytes, "application/vnd.sqlite3");
+      return NextResponse.json({ key, size: bytes.length });
+    }
+    if (body.action === "copy") {
+      const deadline = Date.now() + Math.min(Number(body.budgetMs) || 200_000, 250_000);
+      const blobs = await listBlobs();
+      let copied = 0;
+      let copiedBytes = 0;
+      let skipped = 0;
+      const failed: string[] = [];
+      let remaining = 0;
+      for (const b of blobs) {
+        const h = await headObject(b.key);
+        if (h && h.size === b.size) {
+          skipped += 1;
+          continue;
+        }
+        if (Date.now() > deadline) {
+          remaining += 1;
+          continue;
+        }
+        try {
+          const r = await blobGet(b.key, { access: "private", useCache: false });
+          if (!r?.stream) throw new Error("unreadable");
+          const bytes = Buffer.from(await new Response(r.stream).arrayBuffer());
+          const ext = b.key.split(".").pop()?.toLowerCase() || "";
+          await putObject(b.key, bytes, TYPES[ext] || (b.key.startsWith("videos/") ? "video/mp4" : "application/octet-stream"));
+          const after = await headObject(b.key);
+          if (!after || after.size !== bytes.length || bytes.length !== b.size) throw new Error("size check failed");
+          copied += 1;
+          copiedBytes += bytes.length;
+        } catch (error) {
+          failed.push(`${b.key}: ${error instanceof Error ? error.message : "error"}`);
+        }
+      }
+      return NextResponse.json({ total: blobs.length, copied, copiedBytes, skipped, remaining, failed });
+    }
+    if (body.action === "flip") {
+      await pullJournal();
+      await ensureAppReady();
+      const rows = [
+        ...all<{ tbl: string; id: string; storage_key: string }>("SELECT 'technique_videos' AS tbl, id, storage_key FROM technique_videos WHERE storage_provider = 'blob'"),
+        ...all<{ tbl: string; id: string; storage_key: string }>("SELECT 'technique_media' AS tbl, id, storage_key FROM technique_media WHERE storage_provider = 'blob'"),
+      ];
+      const blobs = new Map((await listBlobs()).map((b) => [b.key, b.size]));
+      const ready: typeof rows = [];
+      const notReady: string[] = [];
+      for (const row of rows) {
+        const size = blobs.get(row.storage_key);
+        const h = size === undefined ? null : await headObject(row.storage_key);
+        if (h && h.size === size) ready.push(row);
+        else notReady.push(row.storage_key);
+      }
+      tx(() => {
+        for (const row of ready) run(`UPDATE ${row.tbl} SET storage_provider = 's3' WHERE id = ? AND storage_provider = 'blob'`, [row.id]);
+      });
+      await persistJournal();
+      const now = await head("journal/app.db");
+      return NextResponse.json({ flipped: ready.length, notReady, journalSize: now.size });
+    }
+    return NextResponse.json({ error: "unknown action" }, { status: 400 });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "failed" }, { status: 500 });
+  }
+}
