@@ -13,7 +13,7 @@ export type PickedTechnique = {
   notes: string;
 };
 
-type Option = { id: string; name: string; systemId?: string };
+type Option = { id: string; name: string; systemId?: string; depth?: number };
 
 export function TechniquePicker({
   open,
@@ -114,7 +114,7 @@ export function TechniquePicker({
           </select>
           <select className="select" style={{ maxWidth: 240 }} value={system} onChange={(event) => setSystem(event.target.value)} aria-label="System">
             <option value="">All systems</option>
-            {systems.map((item) => (
+            {[...systems].sort((left, right) => (left.depth ?? 0) - (right.depth ?? 0)).map((item) => (
               <option key={item.id} value={item.id}>{item.name}</option>
             ))}
           </select>

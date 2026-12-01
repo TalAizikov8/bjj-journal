@@ -1,8 +1,9 @@
 import { ClassForm } from "@/components/class-form";
 import { writerContext } from "@/lib/guard";
-import { todayIso } from "@/lib/format";
+import { formatClassDate, todayIso } from "@/lib/format";
 import { one } from "@/lib/query";
 import { getSettings } from "@/lib/settings";
+import { recentClassChoices } from "@/lib/services/classes";
 import { listTags, systemChoices } from "@/lib/services/taxonomy";
 import { listUsers } from "@/lib/services/users";
 
@@ -19,7 +20,7 @@ export default async function NewClassPage({ searchParams }: { searchParams: Pro
         <div>
           <div className="kicker">New class</div>
           <h1>Record a session</h1>
-          <p className="lead">Choose techniques from the library. Saving the class stores links, not copies.</p>
+          <p className="lead">Start from a system, copy a past class, or choose techniques from the library. Saving the class stores links, not copies.</p>
         </div>
       </header>
       <ClassForm
@@ -32,6 +33,10 @@ export default async function NewClassPage({ searchParams }: { searchParams: Pro
         giOptions={settings.giOptions}
         techniqueTypes={settings.techniqueTypes}
         difficulties={settings.difficulties}
+        pastClasses={recentClassChoices().map((item) => ({
+          id: item.id,
+          label: `${formatClassDate(item.class_date, settings.dateFormat)} · ${item.title}`,
+        }))}
         initial={{
           title: "",
           classDate: date,

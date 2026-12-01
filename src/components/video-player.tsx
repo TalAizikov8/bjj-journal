@@ -56,7 +56,7 @@ export function VideoPlayer({
               if (ref.current) ref.current.playbackRate = next;
             }}
           >
-            {[0.5, 0.75, 1, 1.25, 1.5, 2].map((value) => (
+            {[0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3].map((value) => (
               <option key={value} value={value}>{value}×</option>
             ))}
           </select>

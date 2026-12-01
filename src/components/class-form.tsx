@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { saveClassAction } from "@/lib/actions/content";
+import { classCopyAction, saveClassAction, systemTechniquesAction } from "@/lib/actions/content";
 import type { LabeledValue } from "@/lib/types";
 import { TechniquePicker, type PickedTechnique } from "./technique-picker";
 
@@ -36,25 +36,31 @@ export function ClassForm({
   techniqueTypes,
   difficulties,
   duration,
+  pastClasses,
 }: {
   mode: "create" | "edit";
   classId?: string;
   initial: ClassDraft;
   classTypes: LabeledValue[];
   users: Person[];
-  systems: { id: string; name: string }[];
+  systems: { id: string; name: string; depth?: number }[];
   tags: { id: string; name: string }[];
   giOptions: LabeledValue[];
   techniqueTypes: LabeledValue[];
   difficulties: LabeledValue[];
   duration: number;
+  pastClasses: { id: string; label: string }[];
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState(initial);
   const [picker, setPicker] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [systemId, setSystemId] = useState("");
+  const [sourceClassId, setSourceClassId] = useState("");
   const [dirty, setDirty] = useState(false);
   const [pending, startTransition] = useTransition();
+  const [filling, startFill] = useTransition();
 
   useEffect(() => {
     const onLeave = (event: BeforeUnloadEvent) => {
@@ -182,6 +188,104 @@ export function ClassForm({
           </div>
           <button className="btn btn-primary" type="button" onClick={() => setPicker(true)}>Choose from library</button>
         </div>
+        <div className="form-grid">
+          <label className="field">
+            <span>From a system</span>
+            <select className="select" value={systemId} onChange={(event) => setSystemId(event.target.value)} aria-label="System to build this class from">
+              <option value="">Choose a system</option>
+              {systems.map((system) => <option key={system.id} value={system.id}>{system.name}</option>)}
+            </select>
+          </label>
+          <div className="field">
+            <span>Add them in teaching order</span>
+            <button
+              className="btn"
+              type="button"
+              disabled={!systemId || filling}
+              onClick={() => {
+                setNotice("");
+                startFill(async () => {
+                  const result = await systemTechniquesAction(systemId);
+                  if (!result.ok || !result.data) {
+                    setNotice(result.error || "Could not load that system.");
+                    return;
+                  }
+                  setDraft((current) => {
+                    const known = new Set(current.techniques.map((item) => item.techniqueId));
+                    const next = result.data!.techniques.filter((item) => !known.has(item.techniqueId));
+                    queueMicrotask(() => {
+                      setNotice((existing) => next.length
+                        ? `Added ${next.length} from that system. Drag a card, or use Up and Down, to change the order.`
+                        : existing.startsWith("Added")
+                          ? existing
+                          : result.data!.techniques.length
+                            ? "Those techniques are already on this class."
+                            : "Nothing calls that system, or a system inside it, home.");
+                    });
+                    if (!next.length) return current;
+                    return { ...current, techniques: [...current.techniques, ...next] };
+                  });
+                  setDirty(true);
+                });
+              }}
+            >
+              Add the system’s techniques
+            </button>
+          </div>
+          <label className="field">
+            <span>From a past class</span>
+            <select className="select" value={sourceClassId} onChange={(event) => setSourceClassId(event.target.value)} aria-label="Past class to copy">
+              <option value="">Choose a class</option>
+              {pastClasses.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+            </select>
+          </label>
+          <div className="field">
+            <span>Copy its techniques</span>
+            <button
+              className="btn"
+              type="button"
+              disabled={!sourceClassId || filling}
+              onClick={() => {
+                setNotice("");
+                startFill(async () => {
+                  const result = await classCopyAction(sourceClassId);
+                  if (!result.ok || !result.data) {
+                    setNotice(result.error || "Could not copy that class.");
+                    return;
+                  }
+                  const source = result.data;
+                  setDraft((current) => {
+                    const known = new Set(current.techniques.map((item) => item.techniqueId));
+                    const next = source.techniques.filter((item) => !known.has(item.techniqueId));
+                    queueMicrotask(() => {
+                      setNotice((existing) => next.length
+                        ? `Copied ${next.length} techniques. The order matches that class, and you can still move them.`
+                        : existing.startsWith("Copied")
+                          ? existing
+                          : source.techniques.length
+                            ? "Those techniques are already on this class."
+                            : "That class has no techniques to add.");
+                    });
+                    return {
+                      ...current,
+                      title: current.title.trim() ? current.title : source.title,
+                      description: current.description.trim() ? current.description : source.description,
+                      objectives: current.objectives.trim() ? current.objectives : source.objectives,
+                      warmupNotes: current.warmupNotes.trim() ? current.warmupNotes : source.warmupNotes,
+                      notes: current.notes.trim() ? current.notes : source.notes,
+                      techniques: [...current.techniques, ...next],
+                    };
+                  });
+                  setDirty(true);
+                });
+              }}
+            >
+              Copy that class
+            </button>
+          </div>
+        </div>
+        <p className="help">A system adds every technique that calls it, or a system inside it, home. A past class copies its teaching order. An empty title, description, objectives, warm-up, and private notes are filled from that class too.</p>
+        {notice ? <p className="meta">{notice}</p> : null}
         {draft.techniques.length === 0 ? (
           <div className="empty">
             <p>No techniques yet. Pick existing ones from the shared library, or create a missing one without leaving this class.</p>

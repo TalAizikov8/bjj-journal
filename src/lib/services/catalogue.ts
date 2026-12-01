@@ -9,6 +9,7 @@ import { listSystems, systemTrail } from "./taxonomy";
 export type CatalogueFilters = {
   q?: string;
   systemIds?: string[];
+  homeOnly?: boolean;
   gi?: string[];
   types?: string[];
   difficulties?: string[];
@@ -103,9 +104,9 @@ export function searchTechniques(actor: Actor | null, filters: CatalogueFilters)
   }
 
   if (filters.systemIds?.length) {
-    const systems = expandIds(filters.systemIds, listSystems({ includeArchived: true }));
+    const systems = filters.homeOnly ? filters.systemIds : expandIds(filters.systemIds, listSystems({ includeArchived: true }));
     where.push(
-      `EXISTS (SELECT 1 FROM technique_systems ts WHERE ts.technique_id = t.id AND ts.system_id IN (${placeholders(systems.length)}))`,
+      `EXISTS (SELECT 1 FROM technique_systems ts WHERE ts.technique_id = t.id AND ts.system_id IN (${placeholders(systems.length)})${filters.homeOnly ? " AND ts.is_primary = 1" : ""})`,
     );
     params.push(...systems);
   }

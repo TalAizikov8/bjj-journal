@@ -15,6 +15,8 @@ import {
   duplicateClass,
   removeTechniqueFromClass,
   reorderClassTechniques,
+  techniquesForSystemClass,
+  techniquesFromClass,
   updateClass,
   updateClassTechniqueNotes,
 } from "../services/classes";
@@ -192,6 +194,32 @@ export async function classNotesAction(classId: string, techniqueId: string, not
     return actionError(error);
   } finally {
     await persistJournal();
+  }
+}
+
+export async function systemTechniquesAction(systemId: string): Promise<ActionResult<{ techniques: { techniqueId: string; name: string; summary: string; systemName: string | null; notes: string }[] }>> {
+  try {
+    const user = await writerContext();
+    const techniques = techniquesForSystemClass(user, systemId);
+    return { ok: true, data: { techniques } };
+  } catch (error) {
+    return actionError(error);
+  }
+}
+
+export async function classCopyAction(classId: string): Promise<ActionResult<{
+  title: string;
+  description: string;
+  objectives: string;
+  warmupNotes: string;
+  notes: string;
+  techniques: { techniqueId: string; name: string; summary: string; systemName: string | null; notes: string }[];
+}>> {
+  try {
+    const user = await writerContext();
+    return { ok: true, data: techniquesFromClass(user, classId) };
+  } catch (error) {
+    return actionError(error);
   }
 }
 

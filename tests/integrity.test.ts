@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { resetDbForTests } from "../src/lib/db";
 import { PermissionError, ValidationError } from "../src/lib/errors";
-import { get } from "../src/lib/db";
+import { get, run } from "../src/lib/db";
 import { detectMedia } from "../src/lib/media-sniff";
 import { addImage, listImages } from "../src/lib/services/media";
 import { searchTechniques } from "../src/lib/services/catalogue";
@@ -17,6 +17,8 @@ import {
   getClass,
   removeTechniqueFromClass,
   reorderClassTechniques,
+  techniquesForSystemClass,
+  techniquesFromClass,
 } from "../src/lib/services/classes";
 import { createSystem, seedTaxonomyIfEmpty, systemParentChoices, systemTechniqueCount, updateSystem } from "../src/lib/services/taxonomy";
 import {
@@ -298,7 +300,45 @@ test("a system can sit inside another and the parent still finds its techniques"
   }));
   expect(searchTechniques(admin, { systemIds: [passing] }).items.map((item) => item.id)).toContain(created.id);
   expect(searchTechniques(admin, { systemIds: [outside] }).items.map((item) => item.id)).toContain(created.id);
-  expect(systemTechniqueCount(passing, false)).toBe(1);
+  expect(searchTechniques(admin, { systemIds: [passing], homeOnly: true }).items.map((item) => item.id)).not.toContain(created.id);
+  expect(searchTechniques(admin, { systemIds: [throwBy], homeOnly: true }).items.map((item) => item.id)).toContain(created.id);
+  const mount = createSystem(admin, { name: "Mount Shelf", description: "Mount" });
+  const guest = createTechnique(admin, technique("Guest Pass", { systemIds: [passing, mount], primarySystemId: mount }));
+  expect(techniquesForSystemClass(admin, passing).map((item) => item.techniqueId)).toEqual([created.id]);
+  expect(techniquesForSystemClass(admin, passing).map((item) => item.techniqueId)).not.toContain(guest.id);
+  const source = createClass(admin, {
+    title: "Throw-by rounds",
+    classDate: "2026-11-02",
+    classType: "gi",
+    status: "completed",
+    description: "Outside passing.",
+    objectives: "",
+    notes: "Keep the hip line",
+    warmupNotes: "Shrimps",
+    reflections: "",
+    instructors: [],
+    techniques: [{ techniqueId: created.id, notes: "First" }],
+  });
+  const copied = techniquesFromClass(admin, source);
+  expect(copied.techniques.map((item) => item.techniqueId)).toEqual([created.id]);
+  expect(copied.techniques[0]?.notes).toBe("First");
+  expect(copied.notes).toBe("Keep the hip line");
+  run(
+    `INSERT INTO technique_videos (
+      id, technique_id, title, description, video_type, storage_provider, storage_key, original_filename,
+      mime_type, file_size, sort_order, is_primary, upload_status, timestamp_notes, created_at
+    ) VALUES (?, ?, 'Throw-by detail', '', 'main', 'local', 'videos/missing.mp4', 'clip.mp4', 'video/mp4', 10, 0, 1, 'ready', '[]', '2026-11-02T00:00:00.000Z')`,
+    ["vid_throw", created.id],
+  );
+  run(
+    `INSERT INTO technique_videos (
+      id, technique_id, title, description, video_type, storage_provider, storage_key, original_filename,
+      mime_type, file_size, sort_order, is_primary, upload_status, timestamp_notes, created_at
+    ) VALUES (?, ?, 'Still uploading', '', 'detail', 'local', 'videos/uploading.mp4', 'clip.mp4', 'video/mp4', 10, 1, 0, 'uploading', '[]', '2026-11-02T00:00:00.000Z')`,
+    ["vid_uploading", created.id],
+  );
+  expect(classTechniques(source, admin)[0]?.videos.map((video) => video.title)).toEqual(["Throw-by detail"]);
+  expect(systemTechniqueCount(passing, false)).toBe(2);
   expect(() => updateSystem(admin, passing, { name: "Passing Shelf", description: "Passes", parentId: throwBy })).toThrow(/loop/);
   const choices = systemParentChoices(throwBy);
   expect(choices.map((item) => item.id)).toContain(outside);

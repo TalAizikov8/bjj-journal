@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { ClassForm } from "@/components/class-form";
 import { writerContext } from "@/lib/guard";
-import { classInstructors, classTechniques, getClass } from "@/lib/services/classes";
+import { classInstructors, classTechniques, getClass, recentClassChoices } from "@/lib/services/classes";
+import { formatClassDate } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
 import { listTags, systemChoices } from "@/lib/services/taxonomy";
 import { listUsers } from "@/lib/services/users";
@@ -35,6 +36,10 @@ export default async function EditClassPage({ params }: { params: Promise<{ id: 
         giOptions={settings.giOptions}
         techniqueTypes={settings.techniqueTypes}
         difficulties={settings.difficulties}
+        pastClasses={recentClassChoices(id).map((row) => ({
+          id: row.id,
+          label: `${formatClassDate(row.class_date, settings.dateFormat)} · ${row.title}`,
+        }))}
         initial={{
           title: item.title,
           classDate: item.classDate,

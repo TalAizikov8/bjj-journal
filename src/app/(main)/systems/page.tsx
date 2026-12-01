@@ -15,7 +15,7 @@ export default async function SystemsPage() {
         <div>
           <div className="kicker">Browse systems</div>
           <h1>Positions, not copies</h1>
-          <p className="lead">Every shelf is a system inside a system. Guard holds Closed guard. Passing can hold Outside passing, and that can hold Throw-by. A technique filed in the inner shelf still shows when you open the outer one.</p>
+          <p className="lead">Every shelf is a system inside a system. Guard holds Closed guard. Passing can hold Outside passing, and that can hold Throw-by. A system shows the techniques that call it home. Show all when you want the ones filed around it too.</p>
         </div>
       </header>
       <div className="system-grid">

@@ -1,13 +1,14 @@
 import { audit } from "../audit";
 import { all, countOf, get, placeholders, run, tx } from "../db";
 import { NotFoundError, PermissionError, ValidationError } from "../errors";
+import { parseJson } from "../json";
 import { reindexClass } from "../search-index";
 import { assertKnownClassType, getSettings, labelFor } from "../settings";
 import { isIsoDate } from "../format";
 import { newId, nowIso } from "../slug";
-import { listSystems, systemTrail } from "./taxonomy";
+import { listSystems, systemFamilyIds, systemTrail } from "./taxonomy";
 import type { ClassInput } from "../validators";
-import type { Actor, ClassStatus } from "../types";
+import type { Actor, ClassStatus, TimestampNote } from "../types";
 
 export type ClassRecord = {
   id: string;
@@ -210,6 +211,78 @@ export function classInstructors(id: string) {
   );
 }
 
+export type ClassTechniquePick = {
+  techniqueId: string;
+  name: string;
+  summary: string;
+  systemName: string | null;
+  notes: string;
+};
+
+export function techniquesForSystemClass(actor: Actor, systemId: string): ClassTechniquePick[] {
+  assertWrite(actor);
+  const systems = listSystems({ includeArchived: true });
+  if (!systems.some((system) => system.id === systemId)) throw new ValidationError("Choose a system.");
+  const ids = systemFamilyIds(systemId);
+  const rows = all<{ id: string; name: string; summary: string; system_id: string }>(
+    `SELECT t.id, t.name, t.summary, ts.system_id
+     FROM techniques t
+     JOIN technique_systems ts ON ts.technique_id = t.id AND ts.is_primary = 1
+     WHERE t.status != 'archived' AND ts.system_id IN (${placeholders(ids.length)})`,
+    ids,
+  );
+  return rows
+    .map((row) => ({
+      techniqueId: row.id,
+      name: row.name,
+      summary: row.summary,
+      systemName: systemTrail(systems, row.system_id),
+      notes: "",
+      trail: systemTrail(systems, row.system_id),
+    }))
+    .sort((left, right) => left.trail.localeCompare(right.trail) || left.name.localeCompare(right.name))
+    .map((item) => ({
+      techniqueId: item.techniqueId,
+      name: item.name,
+      summary: item.summary,
+      systemName: item.systemName,
+      notes: item.notes,
+    }));
+}
+
+export function techniquesFromClass(actor: Actor, classId: string) {
+  assertWrite(actor);
+  const existing = getClass(classId);
+  if (!existing || existing.archived) throw new NotFoundError("That class is not available to copy.");
+  const techniques = classTechniques(classId, actor)
+    .filter((technique) => !technique.hidden)
+    .map((technique) => ({
+      techniqueId: technique.techniqueId,
+      name: technique.name,
+      summary: technique.summary,
+      systemName: technique.systemName,
+      notes: technique.notes,
+    }));
+  return {
+    title: existing.title,
+    description: existing.description,
+    objectives: existing.objectives,
+    warmupNotes: existing.warmupNotes,
+    notes: existing.notes,
+    techniques,
+  };
+}
+
+export function recentClassChoices(exceptId = "") {
+  return all<{ id: string; title: string; class_date: string }>(
+    `SELECT id, title, class_date FROM classes
+     WHERE archived = 0 AND (? = '' OR id != ?)
+     ORDER BY class_date DESC, title COLLATE NOCASE
+     LIMIT 60`,
+    [exceptId, exceptId],
+  );
+}
+
 export function classTechniques(id: string, actor: Actor | null) {
   const rows = all<{
     link_id: string;
@@ -236,6 +309,22 @@ export function classTechniques(id: string, actor: Actor | null) {
   );
   const hideDrafts = !actor || actor.role === "viewer";
   const systems = listSystems({ includeArchived: true });
+  const visibleIds = rows.filter((row) => !(hideDrafts && row.status !== "published")).map((row) => row.technique_id);
+  const clips = new Map<string, { id: string; title: string; notes: TimestampNote[] }[]>();
+  if (visibleIds.length) {
+    const videos = all<{ technique_id: string; id: string; title: string; timestamp_notes: string }>(
+      `SELECT technique_id, id, title, timestamp_notes
+       FROM technique_videos
+       WHERE upload_status = 'ready' AND technique_id IN (${placeholders(visibleIds.length)})
+       ORDER BY is_primary DESC, sort_order ASC, created_at ASC`,
+      visibleIds,
+    );
+    for (const video of videos) {
+      const list = clips.get(video.technique_id) ?? [];
+      list.push({ id: video.id, title: video.title, notes: parseJson<TimestampNote[]>(video.timestamp_notes, []) });
+      clips.set(video.technique_id, list);
+    }
+  }
   return rows.map((row) => {
     const hidden = hideDrafts && row.status !== "published";
     return {
@@ -250,6 +339,7 @@ export function classTechniques(id: string, actor: Actor | null) {
       giStatus: row.gi_status,
       systemName: hidden || !row.system_id ? null : systemTrail(systems, row.system_id),
       hidden,
+      videos: hidden ? [] : clips.get(row.technique_id) ?? [],
     };
   });
 }

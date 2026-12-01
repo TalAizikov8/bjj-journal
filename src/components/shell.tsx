@@ -4,14 +4,15 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { logoutAction } from "@/lib/actions/auth";
+import { Logo } from "@/components/logo";
 import type { Actor } from "@/lib/types";
 
 const LINKS = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/classes", label: "Classes & Library" },
-  { href: "/systems", label: "Browse Systems" },
-  { href: "/techniques", label: "All Techniques" },
-];
+  { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
+  { href: "/classes", label: "Classes & Library", icon: "classes" },
+  { href: "/systems", label: "Browse Systems", icon: "systems" },
+  { href: "/techniques", label: "All Techniques", icon: "techniques" },
+] as const;
 
 export function Shell({
   siteName,
@@ -37,7 +38,7 @@ export function Shell({
     <div className={collapsed ? "shell collapsed" : "shell"}>
       <aside className="sidebar">
         <Link href="/dashboard" className="brand">
-          <span className="mark">BJ</span>
+          <Logo />
           <span className="brand-copy">
             <strong>{siteName}</strong>
             <span>Teaching journal</span>
@@ -45,14 +46,20 @@ export function Shell({
         </Link>
         <nav className="nav" aria-label="Primary">
           {LINKS.map((link) => (
-            <Link key={link.href} href={link.href} className={active(link.href) ? "nav-link active" : "nav-link"}>
-              <Dot />
+            <Link
+              key={link.href}
+              href={link.href}
+              className={active(link.href) ? "nav-link active" : "nav-link"}
+              aria-label={link.label}
+              data-label={link.label}
+            >
+              <Mark name={link.icon} />
               <span>{link.label}</span>
             </Link>
           ))}
           {user?.role === "admin" ? (
-            <Link href="/admin" className={active("/admin") ? "nav-link active" : "nav-link"}>
-              <Dot />
+            <Link href="/admin" className={active("/admin") ? "nav-link active" : "nav-link"} aria-label="Admin / Settings" data-label="Admin / Settings">
+              <Mark name="admin" />
               <span>Admin / Settings</span>
             </Link>
           ) : null}
@@ -61,13 +68,15 @@ export function Shell({
           <button
             className="nav-link"
             type="button"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            data-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             onClick={() => {
               const next = !collapsed;
               setCollapsed(next);
               document.cookie = `sidebar=${next ? "1" : "0"}; path=/; max-age=31536000`;
             }}
           >
-            <Dot />
+            <Mark name={collapsed ? "expand" : "collapse"} />
             <span className="collapse-label">{collapsed ? "Expand" : "Collapse sidebar"}</span>
           </button>
         </div>
@@ -99,12 +108,12 @@ export function Shell({
       <nav className="bottom-nav" aria-label="Mobile">
         {LINKS.map((link) => (
           <Link key={link.href} href={link.href} className={active(link.href) ? "active" : ""}>
-            <Dot />
+            <Mark name={link.icon} />
             {link.label.split(" ")[0]}
           </Link>
         ))}
         <button type="button" onClick={() => setMenu(true)}>
-          <Dot />
+          <Mark name="more" />
           More
         </button>
       </nav>
@@ -128,10 +137,81 @@ export function Shell({
   );
 }
 
-function Dot() {
+function Mark({ name }: { name: "dashboard" | "classes" | "systems" | "techniques" | "admin" | "collapse" | "expand" | "more" }) {
+  const common = {
+    width: 18,
+    height: 18,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+  if (name === "dashboard") {
+    return (
+      <svg {...common}>
+        <rect x="3.5" y="3.5" width="7" height="7" rx="1.6" />
+        <rect x="13.5" y="3.5" width="7" height="7" rx="1.6" />
+        <rect x="3.5" y="13.5" width="7" height="7" rx="1.6" />
+        <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" />
+      </svg>
+    );
+  }
+  if (name === "classes") {
+    return (
+      <svg {...common}>
+        <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+        <path d="M3.5 10h17" />
+        <path d="M8 3.5v4M16 3.5v4" />
+      </svg>
+    );
+  }
+  if (name === "systems") {
+    return (
+      <svg {...common}>
+        <path d="M12 3.5 20 8 12 12.5 4 8 12 3.5z" />
+        <path d="M4 12.2 12 16.7 20 12.2" />
+        <path d="M4 16.4 12 20.9 20 16.4" />
+      </svg>
+    );
+  }
+  if (name === "techniques") {
+    return (
+      <svg {...common}>
+        <rect x="3.5" y="5" width="17" height="14" rx="2" />
+        <path d="M10 9.2v5.6l5-2.8-5-2.8z" />
+      </svg>
+    );
+  }
+  if (name === "admin") {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M5.8 5.8l1.6 1.6M16.6 16.6l1.6 1.6M18.2 5.8l-1.6 1.6M7.4 16.6l-1.6 1.6" />
+      </svg>
+    );
+  }
+  if (name === "expand") {
+    return (
+      <svg {...common}>
+        <path d="M9 6.5 15 12 9 17.5" />
+      </svg>
+    );
+  }
+  if (name === "more") {
+    return (
+      <svg {...common}>
+        <circle cx="6" cy="12" r="1.2" fill="currentColor" stroke="none" />
+        <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
+        <circle cx="18" cy="12" r="1.2" fill="currentColor" stroke="none" />
+      </svg>
+    );
+  }
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-      <circle cx="8" cy="8" r="3" fill="currentColor" />
+    <svg {...common}>
+      <path d="M15 6.5 9 12l6 5.5" />
     </svg>
   );
 }

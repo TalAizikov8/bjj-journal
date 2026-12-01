@@ -92,7 +92,7 @@ export function systemTree(options?: { includeArchived?: boolean }) {
   const systems = listSystems(options);
   return orderedSystems(systems).map((system) => {
     const trail = systemTrail(systems, system.id);
-    return { id: system.id, name: system.name, trail, depth: trail ? trail.split(" / ").length - 1 : 0 };
+    return { id: system.id, name: system.name, trail, depth: Math.max(0, nestingDepth(system.id, systems) - 1) };
   });
 }
 

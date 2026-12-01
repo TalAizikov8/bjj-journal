@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/login-form";
+import { Logo } from "@/components/logo";
 import { ensureAppReady } from "@/lib/bootstrap";
 import { getCurrentUser } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
@@ -19,7 +20,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <main className="auth">
       <section className="auth-story">
         <div>
-          <div className="kicker">{settings.siteName}</div>
+          <Logo />
+          <div className="kicker" style={{ marginTop: 16 }}>{settings.siteName}</div>
           <h1>Every class points at the same technique.</h1>
         </div>
         <div className="stack">
