@@ -39,6 +39,13 @@ async function listBlobs() {
 export async function POST(request: Request) {
   if (!authorised(request)) return new NextResponse("Not found", { status: 404 });
   const body = (await request.json().catch(() => ({}))) as { action?: string; budgetMs?: number };
+  const saved = { id: process.env.MEDIA_STORAGE_ACCESS_KEY_ID, secret: process.env.MEDIA_STORAGE_SECRET_ACCESS_KEY };
+  const overrideId = request.headers.get("x-r2-id");
+  const overrideSecret = request.headers.get("x-r2-secret");
+  if (overrideId && overrideSecret && body.action !== "flip") {
+    process.env.MEDIA_STORAGE_ACCESS_KEY_ID = overrideId;
+    process.env.MEDIA_STORAGE_SECRET_ACCESS_KEY = overrideSecret;
+  }
   try {
     if (body.action === "diag") {
       const lens = Object.fromEntries(["MEDIA_STORAGE_BUCKET", "MEDIA_STORAGE_ENDPOINT", "MEDIA_STORAGE_REGION", "MEDIA_STORAGE_ACCESS_KEY_ID", "MEDIA_STORAGE_SECRET_ACCESS_KEY", "MEDIA_STORAGE_PROVIDER"].map((k) => [k, { len: (process.env[k] || "").length, trimmedLen: (process.env[k] || "").trim().length, hex: /^[0-9a-f]+$/i.test((process.env[k] || "").trim()) }]));
@@ -128,5 +135,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "unknown action" }, { status: 400 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "failed", name: (error as { name?: string })?.name, status: (error as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode, stack: error instanceof Error ? error.stack?.split("\n").slice(0, 6) : undefined }, { status: 500 });
+  } finally {
+    if (saved.id === undefined) delete process.env.MEDIA_STORAGE_ACCESS_KEY_ID;
+    else process.env.MEDIA_STORAGE_ACCESS_KEY_ID = saved.id;
+    if (saved.secret === undefined) delete process.env.MEDIA_STORAGE_SECRET_ACCESS_KEY;
+    else process.env.MEDIA_STORAGE_SECRET_ACCESS_KEY = saved.secret;
   }
 }
