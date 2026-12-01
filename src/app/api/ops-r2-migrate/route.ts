@@ -5,9 +5,11 @@ import crypto from "node:crypto";
 import { get as blobGet, head, list } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import { ensureAppReady } from "@/lib/bootstrap";
-import { all, run, tx } from "@/lib/db";
+import { all, get, run, tx } from "@/lib/db";
 import { persistJournal, pullJournal } from "@/lib/remote-journal";
-import { headObject, putObject } from "@/lib/s3";
+import { deleteObject, headObject, presignPut, putObject } from "@/lib/s3";
+import { newId, nowIso } from "@/lib/slug";
+import { newDirectKey } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -131,6 +133,66 @@ export async function POST(request: Request) {
       await persistJournal();
       const now = await head("journal/app.db");
       return NextResponse.json({ flipped: ready.length, notReady, journalSize: now.size });
+    }
+    if (body.action === "probe-upload") {
+      await pullJournal();
+      await ensureAppReady();
+      const tech = get<{ id: string }>("SELECT id FROM techniques WHERE status = 'published' LIMIT 1");
+      if (!tech) throw new Error("no published technique");
+      const key = newDirectKey("images", tech.id, "ops-probe.png");
+      const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+      const signed = await presignPut(key, "image/png");
+      const putRes = await fetch(signed.url, { method: "PUT", headers: signed.headers, body: png });
+      const putStatus = putRes.status;
+      const putErr = putStatus >= 300 ? (await putRes.text()).slice(0, 180) : "";
+      const uploaded = await headObject(key);
+      let imageId = "";
+      let mediaStatus: number | null = null;
+      let mediaIsSignedRedirect = false;
+      let rangeStatus: number | null = null;
+      let rowGone = false;
+      let objectGone = false;
+      try {
+        if (putStatus >= 200 && putStatus < 300 && uploaded) {
+          imageId = newId("img");
+          tx(() => {
+            run(
+              `INSERT INTO technique_media (id, technique_id, step_id, media_type, storage_provider, storage_key, alt_text, mime_type, file_size, sort_order, created_at)
+               VALUES (?, ?, NULL, 'image', 's3', ?, 'ops-probe-delete-me', 'image/png', ?, 9999, ?)`,
+              [imageId, tech.id, key, png.length, nowIso()],
+            );
+          });
+          await persistJournal();
+          const mediaRes = await fetch(`https://bjj-journal-mu.vercel.app/api/media/images/${imageId}`, { redirect: "manual" });
+          mediaStatus = mediaRes.status;
+          const loc = mediaRes.headers.get("location") || "";
+          const hostOk = loc.includes("r2.cloudflarestorage.com") && loc.includes("/bjj-journal-media/images/");
+          mediaIsSignedRedirect = mediaStatus === 302 && hostOk && loc.includes("X-Amz-Signature");
+          if (loc && hostOk) {
+            const ranged = await fetch(loc, { headers: { Range: "bytes=0-16" } });
+            rangeStatus = ranged.status;
+          }
+        }
+      } finally {
+        if (imageId) {
+          run("DELETE FROM technique_media WHERE id = ?", [imageId]);
+          await persistJournal();
+        }
+        await deleteObject(key).catch(() => undefined);
+        rowGone = imageId ? !get("SELECT id FROM technique_media WHERE id = ?", [imageId]) : true;
+        objectGone = !(await headObject(key));
+      }
+      return NextResponse.json({
+        putStatus,
+        putErr: putErr || undefined,
+        uploadedSize: uploaded?.size ?? null,
+        createdRow: Boolean(imageId),
+        mediaStatus,
+        mediaIsSignedRedirect,
+        rangeStatus,
+        rowGone,
+        objectGone,
+      });
     }
     return NextResponse.json({ error: "unknown action" }, { status: 400 });
   } catch (error) {
