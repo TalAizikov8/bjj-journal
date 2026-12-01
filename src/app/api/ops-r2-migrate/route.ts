@@ -40,6 +40,11 @@ export async function POST(request: Request) {
   if (!authorised(request)) return new NextResponse("Not found", { status: 404 });
   const body = (await request.json().catch(() => ({}))) as { action?: string; budgetMs?: number };
   try {
+    if (body.action === "diag") {
+      const lens = Object.fromEntries(["MEDIA_STORAGE_BUCKET", "MEDIA_STORAGE_ENDPOINT", "MEDIA_STORAGE_REGION", "MEDIA_STORAGE_ACCESS_KEY_ID", "MEDIA_STORAGE_SECRET_ACCESS_KEY", "MEDIA_STORAGE_PROVIDER"].map((k) => [k, { len: (process.env[k] || "").length, trimmedLen: (process.env[k] || "").trim().length, hex: /^[0-9a-f]+$/i.test((process.env[k] || "").trim()) }]));
+      const blobs = await listBlobs();
+      return NextResponse.json({ lens, sample: blobs.slice(0, 3), count: blobs.length });
+    }
     if (body.action === "plan") {
       const blobs = await listBlobs();
       let inR2 = 0;
