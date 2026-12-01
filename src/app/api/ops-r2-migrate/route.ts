@@ -122,6 +122,6 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ error: "unknown action" }, { status: 400 });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "failed" }, { status: 500 });
+    return NextResponse.json({ error: error instanceof Error ? error.message : "failed", name: (error as { name?: string })?.name, status: (error as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode, stack: error instanceof Error ? error.stack?.split("\n").slice(0, 6) : undefined }, { status: 500 });
   }
 }
