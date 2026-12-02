@@ -49,7 +49,7 @@ export function SettingsForm({ action, settings }: { action: (formData: FormData
           <label className="field"><span>New class type</span>
             <select className="select" name="defaultClassType" defaultValue={settings.defaultClassType}>{settings.classTypes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select>
           </label>
-          <label className="field"><span>Default length, minutes</span><input className="input" name="defaultDurationMinutes" type="number" min={15} defaultValue={settings.defaultDurationMinutes} /></label>
+          <label className="field"><span>Default class length, minutes</span><input className="input" name="defaultDurationMinutes" type="number" min={15} defaultValue={settings.defaultDurationMinutes} /></label>
           <label className="field"><span>New technique status</span>
             <select className="select" name="defaultTechniqueStatus" defaultValue={settings.defaultTechniqueStatus}><option value="draft">Draft</option><option value="published">Published</option></select>
           </label>

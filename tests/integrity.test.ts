@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { resetDbForTests } from "../src/lib/db";
 import { PermissionError, ValidationError } from "../src/lib/errors";
 import { get, run } from "../src/lib/db";
+import { getSettings } from "../src/lib/settings";
 import { detectMedia } from "../src/lib/media-sniff";
 import { addImage, listImages } from "../src/lib/services/media";
 import { searchTechniques } from "../src/lib/services/catalogue";
@@ -399,6 +400,40 @@ test("an old category becomes a system inside its parent", () => {
   const links = get<{ system_id: string; is_primary: number }>("SELECT system_id, is_primary FROM technique_systems WHERE technique_id = ?", ["tech_posture"]);
   expect(links).toEqual({ system_id: "sys_guard-system_closed-guard", is_primary: 1 });
 });
+
+test("a stored one-hour class length becomes 45 minutes", () => {
+  expect(getSettings().defaultDurationMinutes).toBe(45);
+
+  const hour = path.join(os.tmpdir(), `bjj-hour-${crypto.randomUUID()}.db`);
+  const kept = path.join(os.tmpdir(), `bjj-kept-${crypto.randomUUID()}.db`);
+  try {
+    writeLengthDb(hour, "60");
+    resetDbForTests(hour);
+    expect(get<{ value: string }>("SELECT value FROM app_settings WHERE key = ?", ["defaultDurationMinutes"])?.value).toBe("45");
+
+    writeLengthDb(kept, "90");
+    resetDbForTests(kept);
+    expect(getSettings().defaultDurationMinutes).toBe(90);
+  } finally {
+    resetDbForTests(file);
+    for (const target of [hour, kept]) {
+      for (const suffix of ["", "-wal", "-shm"]) fs.rmSync(target + suffix, { force: true });
+    }
+  }
+});
+
+function writeLengthDb(target: string, minutes: string) {
+  const raw = new DatabaseSync(target);
+  raw.exec(`
+    CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
+    INSERT INTO schema_migrations (version, applied_at) VALUES (2, '2020-01-01T00:00:00.000Z');
+    CREATE TABLE app_settings (
+      key TEXT PRIMARY KEY, value TEXT NOT NULL, type TEXT NOT NULL, updated_by TEXT, updated_at TEXT NOT NULL
+    );
+  `);
+  raw.prepare("INSERT INTO app_settings (key, value, type, updated_by, updated_at) VALUES ('defaultDurationMinutes', ?, 'number', NULL, '2020-01-01T00:00:00.000Z')").run(minutes);
+  raw.close();
+}
 
 test("media signatures reject renamed files", () => {
   const mp4 = Buffer.alloc(16);

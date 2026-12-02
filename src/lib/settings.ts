@@ -61,7 +61,7 @@ export function defaultSettings(): PublicSettings {
     browsePolicy: "private",
     defaultClassStatus: "completed",
     defaultClassType: "gi",
-    defaultDurationMinutes: 60,
+    defaultDurationMinutes: 45,
     defaultInstructorId: "",
     defaultTechniqueStatus: "draft",
     defaultDifficulty: "unspecified",

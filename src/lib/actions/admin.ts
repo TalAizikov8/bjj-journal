@@ -31,6 +31,13 @@ function lines(value: FormDataEntryValue | null) {
     .filter(Boolean);
 }
 
+function classLength(value: FormDataEntryValue | null) {
+  const raw = String(value ?? "").trim();
+  const parsed = Number(raw);
+  if (!raw || !Number.isFinite(parsed)) return 45;
+  return Math.max(15, Math.round(parsed));
+}
+
 function mergeLabels(existing: { value: string; label: string }[], labels: string[]) {
   const used = new Set<string>();
   return labels.map((label) => {
@@ -71,7 +78,7 @@ export async function saveSettingsAction(formData: FormData): Promise<ActionResu
       browsePolicy: formData.get("browsePolicy") === "public" ? "public" : "private",
       defaultClassStatus: (String(formData.get("defaultClassStatus") || "completed") as PublicSettings["defaultClassStatus"]),
       defaultClassType: String(formData.get("defaultClassType") || current.defaultClassType),
-      defaultDurationMinutes: Number(formData.get("defaultDurationMinutes") || 60),
+      defaultDurationMinutes: classLength(formData.get("defaultDurationMinutes")),
       defaultTechniqueStatus: (String(formData.get("defaultTechniqueStatus") || "draft") as PublicSettings["defaultTechniqueStatus"]),
       defaultDifficulty: String(formData.get("defaultDifficulty") || current.defaultDifficulty),
       defaultGiStatus: (String(formData.get("defaultGiStatus") || "both") as PublicSettings["defaultGiStatus"]),
