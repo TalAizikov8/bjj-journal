@@ -142,7 +142,7 @@ export function searchTechniques(actor: Actor | null, filters: CatalogueFilters)
     where.push(`EXISTS (
       SELECT 1 FROM class_techniques ct
       JOIN classes c ON c.id = ct.class_id
-      WHERE ct.technique_id = t.id AND c.archived = 0
+      WHERE ct.technique_id = t.id AND ct.is_concept = 0 AND c.archived = 0
         AND (? = '' OR c.class_date >= ?)
         AND (? = '' OR c.class_date <= ?)
     )`);
@@ -153,7 +153,7 @@ export function searchTechniques(actor: Actor | null, filters: CatalogueFilters)
     where.push(`EXISTS (
       SELECT 1 FROM class_techniques ct
       JOIN classes c ON c.id = ct.class_id
-      WHERE ct.technique_id = t.id AND c.archived = 0 AND c.class_type = ?
+      WHERE ct.technique_id = t.id AND ct.is_concept = 0 AND c.archived = 0 AND c.class_type = ?
     )`);
     params.push(filters.classType);
   }
@@ -179,6 +179,7 @@ export function searchTechniques(actor: Actor | null, filters: CatalogueFilters)
       SELECT ct.technique_id, COUNT(*) AS taught_count, MAX(c.class_date) AS last_taught, MIN(c.class_date) AS first_taught
       FROM class_techniques ct
       JOIN classes c ON c.id = ct.class_id AND c.archived = 0
+      WHERE ct.is_concept = 0
       GROUP BY ct.technique_id
     ) taught ON taught.technique_id = t.id
     ${whereSql}

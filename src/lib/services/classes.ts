@@ -117,9 +117,9 @@ function replaceTechniques(classId: string, techniques: ClassInput["techniques"]
   run("DELETE FROM class_techniques WHERE class_id = ?", [classId]);
   techniques.forEach((technique, index) => {
     run(
-      `INSERT INTO class_techniques (id, class_id, technique_id, sort_order, class_specific_notes, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [newId("ct"), classId, technique.techniqueId, index, technique.notes.trim(), nowIso()],
+      `INSERT INTO class_techniques (id, class_id, technique_id, sort_order, class_specific_notes, is_concept, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [newId("ct"), classId, technique.techniqueId, index, technique.notes.trim(), technique.concept ? 1 : 0, nowIso()],
     );
   });
 }
@@ -217,6 +217,7 @@ export type ClassTechniquePick = {
   summary: string;
   systemName: string | null;
   notes: string;
+  concept: boolean;
 };
 
 export function techniquesForSystemClass(actor: Actor, systemId: string): ClassTechniquePick[] {
@@ -247,6 +248,7 @@ export function techniquesForSystemClass(actor: Actor, systemId: string): ClassT
       summary: item.summary,
       systemName: item.systemName,
       notes: item.notes,
+      concept: false,
     }));
 }
 
@@ -262,6 +264,7 @@ export function techniquesFromClass(actor: Actor, classId: string) {
       summary: technique.summary,
       systemName: technique.systemName,
       notes: technique.notes,
+      concept: technique.concept,
     }));
   return {
     title: existing.title,
@@ -288,6 +291,7 @@ export function classTechniques(id: string, actor: Actor | null) {
     link_id: string;
     sort_order: number;
     notes: string;
+    is_concept: number;
     technique_id: string;
     name: string;
     slug: string;
@@ -296,7 +300,7 @@ export function classTechniques(id: string, actor: Actor | null) {
     gi_status: string;
     system_id: string | null;
   }>(
-    `SELECT ct.id AS link_id, ct.sort_order, ct.class_specific_notes AS notes,
+    `SELECT ct.id AS link_id, ct.sort_order, ct.class_specific_notes AS notes, ct.is_concept,
             t.id AS technique_id, t.name, t.slug, t.summary, t.status, t.gi_status,
             s.id AS system_id
      FROM class_techniques ct
@@ -331,6 +335,7 @@ export function classTechniques(id: string, actor: Actor | null) {
       linkId: row.link_id,
       sortOrder: row.sort_order,
       notes: row.notes,
+      concept: row.is_concept === 1,
       techniqueId: row.technique_id,
       name: hidden ? "Unpublished technique" : row.name,
       slug: hidden ? null : row.slug,
@@ -428,10 +433,10 @@ export function duplicateClass(actor: Actor, id: string) {
   const existing = getClass(id);
   if (!existing) throw new NotFoundError();
   const instructors = classInstructors(id).map((instructor) => ({ userId: instructor.user_id, label: instructor.label }));
-  const techniques = all<{ technique_id: string; class_specific_notes: string }>(
-    "SELECT technique_id, class_specific_notes FROM class_techniques WHERE class_id = ? ORDER BY sort_order",
+  const techniques = all<{ technique_id: string; class_specific_notes: string; is_concept: number }>(
+    "SELECT technique_id, class_specific_notes, is_concept FROM class_techniques WHERE class_id = ? ORDER BY sort_order",
     [id],
-  ).map((row) => ({ techniqueId: row.technique_id, notes: row.class_specific_notes }));
+  ).map((row) => ({ techniqueId: row.technique_id, notes: row.class_specific_notes, concept: row.is_concept === 1 }));
   const copyId = createClass(actor, {
     title: `${existing.title} (copy)`.slice(0, 160),
     classDate: existing.classDate,

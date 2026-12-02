@@ -117,7 +117,7 @@ export default async function TechniquePage({ params }: { params: Promise<{ slug
           <section className="card">
             <div className="kicker">Taught in</div>
             {history.length === 0 ? <p className="meta">Not attached to a class yet.</p> : history.map((row) => (
-              <p key={row.id}><Link href={`/classes/${row.id}`}>{formatClassDate(row.class_date, settings.dateFormat)} · {row.title}</Link></p>
+              <p key={row.id}><Link href={`/classes/${row.id}`}>{formatClassDate(row.class_date, settings.dateFormat)} · {row.title}</Link>{row.concept ? <span className="meta"> · concept</span> : null}</p>
             ))}
           </section>
         </aside>

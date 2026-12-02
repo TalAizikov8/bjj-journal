@@ -43,7 +43,7 @@ const COLUMNS = {
     "id", "title", "class_date", "start_time", "end_time", "class_type", "status", "description", "objectives", "notes",
     "warmup_notes", "reflections", "archived", "is_example", "created_by", "updated_by", "created_at", "updated_at",
   ],
-  classTechniques: ["id", "class_id", "technique_id", "sort_order", "class_specific_notes", "created_at"],
+  classTechniques: ["id", "class_id", "technique_id", "sort_order", "class_specific_notes", "is_concept", "created_at"],
   relations: ["id", "source_technique_id", "target_technique_id", "relation_type", "notes"],
 } as const;
 
@@ -132,7 +132,10 @@ export function importPortable(actor: Actor, raw: unknown) {
     for (const row of asRows(bundle.tags)) remember(typeof row.id === "string" && insertNew("tags", COLUMNS.tags, row, row.id));
     for (const row of asRows(bundle.techniques)) remember(typeof row.id === "string" && insertNew("techniques", COLUMNS.techniques, row, row.id));
     for (const row of asRows(bundle.classes)) remember(typeof row.id === "string" && insertNew("classes", COLUMNS.classes, row, row.id));
-    for (const row of asRows(bundle.classTechniques)) remember(typeof row.id === "string" && insertNew("class_techniques", COLUMNS.classTechniques, row, row.id));
+    for (const row of asRows(bundle.classTechniques)) {
+      if (row.is_concept == null) row.is_concept = 0;
+      remember(typeof row.id === "string" && insertNew("class_techniques", COLUMNS.classTechniques, row, row.id));
+    }
     for (const row of asRows(bundle.relations)) remember(typeof row.id === "string" && insertNew("technique_relations", COLUMNS.relations, row, row.id));
     for (const row of asRows(bundle.techniqueSystems)) {
       const techniqueId = String(row.technique_id || "");

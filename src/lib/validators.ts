@@ -75,6 +75,7 @@ export const classInputSchema = z.object({
       z.object({
         techniqueId: z.string().min(1),
         notes: z.string().max(2000).default(""),
+        concept: z.boolean().optional(),
       }),
     )
     .max(80)

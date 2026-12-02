@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { classCopyAction, saveClassAction, systemTechniquesAction } from "@/lib/actions/content";
 import type { LabeledValue } from "@/lib/types";
@@ -61,6 +61,11 @@ export function ClassForm({
   const [dirty, setDirty] = useState(false);
   const [pending, startTransition] = useTransition();
   const [filling, startFill] = useTransition();
+  const [reordering, setReordering] = useState(false);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const draggingIdRef = useRef<string | null>(null);
+  const techniquesRef = useRef(draft.techniques);
+  techniquesRef.current = draft.techniques;
 
   useEffect(() => {
     const onLeave = (event: BeforeUnloadEvent) => {
@@ -76,6 +81,47 @@ export function ClassForm({
     setDraft((current) => ({ ...current, [key]: value }));
   }
 
+  function placeDragged(clientY: number) {
+    const id = draggingIdRef.current;
+    const techniques = techniquesRef.current;
+    if (!id) return;
+    const list = document.querySelector("[data-reorder-list]");
+    if (!list) return;
+    const from = techniques.findIndex((item) => item.techniqueId === id);
+    if (from < 0) return;
+    const rows = [...list.querySelectorAll<HTMLElement>("[data-tech-id]")];
+    let to = from;
+    rows.forEach((row, index) => {
+      if (index === from) return;
+      const box = row.getBoundingClientRect();
+      const mid = box.top + box.height / 2;
+      if (from < index && clientY > mid) to = index;
+      if (from > index && clientY < mid) to = index;
+    });
+    if (to === from) return;
+    const next = [...techniques];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    techniquesRef.current = next;
+    update("techniques", next);
+  }
+
+  function beginDrag(id: string, event: React.PointerEvent<HTMLElement>) {
+    if (event.button !== 0) return;
+    draggingIdRef.current = id;
+    setDraggingId(id);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // A pointer that is already gone cannot be captured.
+    }
+  }
+
+  function finishDrag() {
+    draggingIdRef.current = null;
+    setDraggingId(null);
+  }
+
   function move(index: number, direction: -1 | 1) {
     const next = [...draft.techniques];
     const target = index + direction;
@@ -85,9 +131,11 @@ export function ClassForm({
     update("techniques", next);
   }
 
+  const zoomed = reordering && draft.techniques.length > 1;
+
   return (
     <form
-      className="stack"
+      className={zoomed ? "stack reorder-mode" : "stack"}
       onSubmit={(event) => {
         event.preventDefault();
         setError("");
@@ -97,7 +145,7 @@ export function ClassForm({
               ...draft,
               startTime: draft.startTime || null,
               endTime: draft.endTime || null,
-              techniques: draft.techniques.map((item) => ({ techniqueId: item.techniqueId, notes: item.notes })),
+              techniques: draft.techniques.map((item) => ({ techniqueId: item.techniqueId, notes: item.notes, concept: Boolean(item.concept) })),
             },
             classId,
           );
@@ -180,14 +228,55 @@ export function ClassForm({
         />
       </label>
 
-      <section className="card stack">
+      <section className="card stack reorder-host">
         <div className="spread">
           <div>
-            <div className="kicker">Teaching order</div>
-            <h2>Techniques in this class</h2>
+            <div className="kicker">{zoomed ? "Reorder" : "Teaching order"}</div>
+            <h2>{zoomed ? "Drag the titles" : "Techniques in this class"}</h2>
           </div>
-          <button className="btn btn-primary" type="button" onClick={() => setPicker(true)}>Choose from library</button>
+          <div className="row">
+            {zoomed ? (
+              <button className="btn btn-primary" type="button" onClick={() => { finishDrag(); setReordering(false); }}>Done</button>
+            ) : (
+              <>
+                {draft.techniques.length > 1 ? (
+                  <button className="btn" type="button" onClick={() => setReordering(true)}>Reorder</button>
+                ) : null}
+                <button className="btn btn-primary" type="button" onClick={() => setPicker(true)}>Choose from library</button>
+              </>
+            )}
+          </div>
         </div>
+        {zoomed ? (
+          <div className="reorder-zoom">
+            <p className="help">Titles only. Drag a row to change the teaching order, then come back for notes.</p>
+            <div
+              className="reorder-list"
+              data-reorder-list
+              onPointerMove={(event) => { if (draggingIdRef.current) placeDragged(event.clientY); }}
+              onPointerUp={finishDrag}
+              onPointerCancel={finishDrag}
+            >
+              {draft.techniques.map((item, index) => (
+                <div
+                  key={item.techniqueId}
+                  className={draggingId === item.techniqueId ? "reorder-row dragging" : "reorder-row"}
+                  data-tech-id={item.techniqueId}
+                  aria-label={`Drag ${item.name}`}
+                  onPointerDown={(event) => beginDrag(item.techniqueId, event)}
+                  onPointerMove={(event) => { if (draggingIdRef.current === item.techniqueId) placeDragged(event.clientY); }}
+                >
+                  <span className="reorder-index">{index + 1}</span>
+                  <strong>{item.name}</strong>
+                  <span className="reorder-grip" aria-hidden="true">
+                    <svg viewBox="0 0 20 20" width="18" height="18"><path d="M5 6h10M5 10h10M5 14h10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+        <>
         <div className="form-grid">
           <label className="field">
             <span>From a system</span>
@@ -215,7 +304,7 @@ export function ClassForm({
                     const next = result.data!.techniques.filter((item) => !known.has(item.techniqueId));
                     queueMicrotask(() => {
                       setNotice((existing) => next.length
-                        ? `Added ${next.length} from that system. Drag a card, or use Up and Down, to change the order.`
+                        ? `Added ${next.length} from that system. Use Reorder to drag the titles into teaching order.`
                         : existing.startsWith("Added")
                           ? existing
                           : result.data!.techniques.length
@@ -284,7 +373,7 @@ export function ClassForm({
             </button>
           </div>
         </div>
-        <p className="help">A system adds every technique that calls it, or a system inside it, home. A past class copies its teaching order. An empty title, description, objectives, warm-up, and private notes are filled from that class too.</p>
+        <p className="help">A system adds every technique that calls it, or a system inside it, home. A past class copies its teaching order and which ones are concepts. Turn Concept on when you only mentioned a technique. Those stay off the taught counts.</p>
         {notice ? <p className="meta">{notice}</p> : null}
         {draft.techniques.length === 0 ? (
           <div className="empty">
@@ -292,17 +381,18 @@ export function ClassForm({
           </div>
         ) : (
           draft.techniques.map((item, index) => (
-            <div key={item.techniqueId} className="card" draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", String(index))} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
-              const from = Number(event.dataTransfer.getData("text/plain"));
-              if (Number.isNaN(from) || from === index) return;
-              const next = [...draft.techniques];
-              const [moved] = next.splice(from, 1);
-              next.splice(index, 0, moved);
-              update("techniques", next);
-            }}>
+            <div key={item.techniqueId} className="card">
               <div className="spread">
                 <strong>{index + 1}. {item.name}</strong>
                 <div className="row">
+                  <button
+                    className={item.concept ? "btn btn-small btn-primary" : "btn btn-ghost btn-small"}
+                    type="button"
+                    aria-pressed={Boolean(item.concept)}
+                    onClick={() => update("techniques", draft.techniques.map((row) => row.techniqueId === item.techniqueId ? { ...row, concept: !row.concept } : row))}
+                  >
+                    Concept
+                  </button>
                   <button className="btn btn-ghost btn-small" type="button" onClick={() => move(index, -1)} aria-label={`Move ${item.name} up`}>Up</button>
                   <button className="btn btn-ghost btn-small" type="button" onClick={() => move(index, 1)} aria-label={`Move ${item.name} down`}>Down</button>
                   <button className="btn btn-ghost btn-small" type="button" onClick={() => update("techniques", draft.techniques.filter((row) => row.techniqueId !== item.techniqueId))}>Remove</button>
@@ -318,6 +408,8 @@ export function ClassForm({
               </label>
             </div>
           ))
+        )}
+        </>
         )}
       </section>
 

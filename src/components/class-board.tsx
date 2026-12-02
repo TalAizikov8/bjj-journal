@@ -15,6 +15,7 @@ type Item = {
   notes: string;
   systemName: string | null;
   giStatus: string;
+  concept: boolean;
   hidden: boolean;
   videos: Clip[];
 };
@@ -81,7 +82,7 @@ function ClassTechnique({
   return (
     <article className="card class-tech">
       <div className="stack">
-        <div className="meta">{index + 1}. {item.systemName || "Unfiled"} · {item.giStatus}</div>
+        <div className="meta">{index + 1}. {item.systemName || "Unfiled"} · {item.giStatus}{item.concept ? " · Concept" : ""}</div>
         {item.slug ? <h3><Link href={`/techniques/${item.slug}`}>{item.name}</Link></h3> : <h3>{item.name}</h3>}
         {!item.hidden ? <p>{item.summary}</p> : <p className="meta">{item.summary}</p>}
         {canEdit ? (

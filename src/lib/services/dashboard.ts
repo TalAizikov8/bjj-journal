@@ -56,7 +56,7 @@ export function dashboardData(actor: Actor | null) {
          FROM class_techniques ct
          JOIN classes c ON c.id = ct.class_id AND c.archived = 0
          JOIN techniques t ON t.id = ct.technique_id
-         WHERE ${publicOnly ? "t.status = 'published'" : "t.status != 'archived'"}
+         WHERE ct.is_concept = 0 AND ${publicOnly ? "t.status = 'published'" : "t.status != 'archived'"}
          GROUP BY t.id
          ORDER BY taught DESC, t.name COLLATE NOCASE
          LIMIT 5`,
@@ -66,7 +66,7 @@ export function dashboardData(actor: Actor | null) {
     ? all<{ id: string; name: string; slug: string; last_taught: string | null }>(
         `SELECT t.id, t.name, t.slug, MAX(c.class_date) AS last_taught
          FROM techniques t
-         LEFT JOIN class_techniques ct ON ct.technique_id = t.id
+         LEFT JOIN class_techniques ct ON ct.technique_id = t.id AND ct.is_concept = 0
          LEFT JOIN classes c ON c.id = ct.class_id AND c.archived = 0
          WHERE ${publicOnly ? "t.status = 'published'" : "t.status != 'archived'"}
          GROUP BY t.id
@@ -84,7 +84,7 @@ export function dashboardData(actor: Actor | null) {
          JOIN techniques t ON t.id = ct.technique_id
          JOIN technique_systems ts ON ts.technique_id = t.id
          JOIN systems s ON s.id = ts.system_id
-         WHERE c.archived = 0 AND c.class_date >= ? AND c.class_date <= ?
+         WHERE c.archived = 0 AND ct.is_concept = 0 AND c.class_date >= ? AND c.class_date <= ?
          GROUP BY s.id
          ORDER BY total DESC
          LIMIT 4`,

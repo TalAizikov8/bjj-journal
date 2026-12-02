@@ -139,6 +139,7 @@ CREATE TABLE class_techniques (
   technique_id TEXT NOT NULL REFERENCES techniques(id) ON DELETE CASCADE,
   sort_order INTEGER NOT NULL,
   class_specific_notes TEXT NOT NULL DEFAULT '',
+  is_concept INTEGER NOT NULL DEFAULT 0 CHECK (is_concept IN (0, 1)),
   created_at TEXT NOT NULL,
   UNIQUE (class_id, technique_id)
 );

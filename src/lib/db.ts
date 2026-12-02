@@ -76,15 +76,40 @@ function migrate(db: DatabaseSync) {
   if (current.version < 3) {
     db.exec("BEGIN IMMEDIATE");
     try {
-      const row = db.prepare("SELECT value FROM app_settings WHERE key = ?").get("defaultDurationMinutes") as { value: string } | undefined;
-      if (!row || row.value === "60") {
-        db.prepare(
-          `INSERT INTO app_settings (key, value, type, updated_by, updated_at)
-           VALUES (?, '45', 'number', NULL, ?)
-           ON CONFLICT(key) DO UPDATE SET value = excluded.value, type = excluded.type, updated_at = excluded.updated_at`,
-        ).run("defaultDurationMinutes", new Date().toISOString());
+      const settings = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'app_settings'").get();
+      if (settings) {
+        const row = db.prepare("SELECT value FROM app_settings WHERE key = ?").get("defaultDurationMinutes") as { value: string } | undefined;
+        if (!row || row.value === "60") {
+          db.prepare(
+            `INSERT INTO app_settings (key, value, type, updated_by, updated_at)
+             VALUES (?, '45', 'number', NULL, ?)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value, type = excluded.type, updated_at = excluded.updated_at`,
+          ).run("defaultDurationMinutes", new Date().toISOString());
+        }
       }
       db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)").run(3, new Date().toISOString());
+      db.exec("COMMIT");
+      markJournalDirty();
+    } catch (error) {
+      try {
+        db.exec("ROLLBACK");
+      } catch {
+        // The transaction may already be closed.
+      }
+      throw error;
+    }
+  }
+  if (current.version < 4) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const table = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'class_techniques'").get();
+      if (table) {
+        const columns = db.prepare("PRAGMA table_info(class_techniques)").all() as { name: string }[];
+        if (!columns.some((column) => column.name === "is_concept")) {
+          db.exec("ALTER TABLE class_techniques ADD COLUMN is_concept INTEGER NOT NULL DEFAULT 0");
+        }
+      }
+      db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)").run(4, new Date().toISOString());
       db.exec("COMMIT");
       markJournalDirty();
     } catch (error) {

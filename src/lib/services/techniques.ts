@@ -389,8 +389,8 @@ export function techniqueRelations(id: string) {
 
 export function teachingHistory(id: string, actor: Actor | null) {
   const archived = actor && actor.role !== "viewer" ? "" : "AND c.archived = 0";
-  return all<{ id: string; title: string; class_date: string; class_type: string; status: string; notes: string; archived: number }>(
-    `SELECT c.id, c.title, c.class_date, c.class_type, c.status, ct.class_specific_notes AS notes, c.archived
+  return all<{ id: string; title: string; class_date: string; class_type: string; status: string; notes: string; archived: number; concept: number }>(
+    `SELECT c.id, c.title, c.class_date, c.class_type, c.status, ct.class_specific_notes AS notes, c.archived, ct.is_concept AS concept
      FROM class_techniques ct
      JOIN classes c ON c.id = ct.class_id
      WHERE ct.technique_id = ? ${archived}

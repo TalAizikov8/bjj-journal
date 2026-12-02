@@ -11,6 +11,7 @@ export type PickedTechnique = {
   summary: string;
   systemName: string | null;
   notes: string;
+  concept: boolean;
 };
 
 type Option = { id: string; name: string; systemId?: string; depth?: number };
@@ -87,7 +88,7 @@ export function TechniquePicker({
     setSelected((current) =>
       current.some((item) => item.techniqueId === card.id)
         ? current.filter((item) => item.techniqueId !== card.id)
-        : [...current, { techniqueId: card.id, name: card.name, summary: card.summary, systemName: card.systemName, notes: "" }],
+        : [...current, { techniqueId: card.id, name: card.name, summary: card.summary, systemName: card.systemName, notes: "", concept: false }],
     );
   }
 
@@ -264,6 +265,7 @@ function QuickCreate({
           summary: result.data!.summary,
           systemName: systems.find((item) => item.id === systemId)?.name || null,
           notes: "",
+          concept: false,
         });
       }}
     >

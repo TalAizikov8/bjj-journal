@@ -59,6 +59,7 @@ export default async function EditClassPage({ params }: { params: Promise<{ id: 
             summary: technique.summary,
             systemName: technique.systemName,
             notes: technique.notes,
+            concept: technique.concept,
           })),
         }}
       />

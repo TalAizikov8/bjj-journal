@@ -57,6 +57,7 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
             notes: technique.notes,
             systemName: technique.systemName,
             giStatus: technique.giStatus,
+            concept: technique.concept,
             hidden: technique.hidden,
             videos: technique.videos,
           }))} />

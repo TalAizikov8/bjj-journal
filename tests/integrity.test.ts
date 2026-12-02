@@ -435,6 +435,37 @@ function writeLengthDb(target: string, minutes: string) {
   raw.close();
 }
 
+test("a concept on a class is not counted as taught", async () => {
+  const admin = await adminActor();
+  expect(seedTaxonomyIfEmpty()).toBe(true);
+  const taught = createTechnique(admin, technique("Hip Bump Sweep"));
+  const concept = createTechnique(admin, technique("Knee Shield Frame", { techniqueTypes: ["control"] }));
+  const classId = createClass(admin, {
+    title: "Closed guard concepts",
+    classDate: "2026-11-12",
+    classType: "gi",
+    status: "completed",
+    description: "",
+    objectives: "",
+    notes: "",
+    warmupNotes: "",
+    reflections: "",
+    instructors: [],
+    techniques: [
+      { techniqueId: taught.id, notes: "" },
+      { techniqueId: concept.id, notes: "Show the frame.", concept: true },
+    ],
+  });
+  const rows = classTechniques(classId, admin);
+  expect(rows.find((row) => row.techniqueId === concept.id)?.concept).toBe(true);
+  expect(rows.find((row) => row.techniqueId === taught.id)?.concept).toBe(false);
+  const cards = searchTechniques(admin, { sort: "frequent", pageSize: 20 });
+  expect(cards.items.find((item) => item.id === taught.id)?.taughtCount).toBe(1);
+  expect(cards.items.find((item) => item.id === concept.id)?.taughtCount).toBe(0);
+  expect(teachingHistory(concept.id, admin)[0]?.concept).toBe(1);
+  expect(techniquesFromClass(admin, classId).techniques.find((item) => item.techniqueId === concept.id)?.concept).toBe(true);
+});
+
 test("media signatures reject renamed files", () => {
   const mp4 = Buffer.alloc(16);
   mp4.write("ftyp", 4, "ascii");
