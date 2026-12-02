@@ -270,7 +270,9 @@ p { margin: 0; }
 .prose h2, .prose h3, .prose h4 { margin: 16px 0 8px; }
 .prose p, .prose li { color: var(--ink); }
 .prose a { color: var(--gold); text-decoration: underline; }
-.card .player { margin-top: 4px; }
+.class-tech { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(260px, 0.95fr); gap: 18px; align-items: start; }
+.class-tech h3 { margin: 0; }
+.card .player { margin-top: 0; }
 .player { background: #07080b; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); }
 .player video { width: 100%; aspect-ratio: 16/9; background: black; }
 .player-bar { display: flex; gap: 8px; align-items: center; padding: 8px 10px; color: #f4f1ea; }
@@ -299,7 +301,7 @@ p { margin: 0; }
   .sidebar { display: none; }
   .bottom-nav { display: flex; }
   .content { padding: 18px 14px 108px; }
-  .grid-2, .stat-grid, .form-grid, .picker, .auth { grid-template-columns: 1fr; }
+  .grid-2, .stat-grid, .form-grid, .picker, .auth, .class-tech { grid-template-columns: 1fr; }
   .cal { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; }
   .cal .day { min-width: 78%; scroll-snap-align: start; }
   .month.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
