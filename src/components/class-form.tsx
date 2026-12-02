@@ -64,6 +64,7 @@ export function ClassForm({
   const [reordering, setReordering] = useState(false);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const draggingIdRef = useRef<string | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const techniquesRef = useRef(draft.techniques);
   techniquesRef.current = draft.techniques;
 
@@ -84,9 +85,8 @@ export function ClassForm({
   function placeDragged(clientY: number) {
     const id = draggingIdRef.current;
     const techniques = techniquesRef.current;
-    if (!id) return;
-    const list = document.querySelector("[data-reorder-list]");
-    if (!list) return;
+    const list = listRef.current;
+    if (!id || !list) return;
     const from = techniques.findIndex((item) => item.techniqueId === id);
     if (from < 0) return;
     const rows = [...list.querySelectorAll<HTMLElement>("[data-tech-id]")];
@@ -95,8 +95,8 @@ export function ClassForm({
       if (index === from) return;
       const box = row.getBoundingClientRect();
       const mid = box.top + box.height / 2;
-      if (from < index && clientY > mid) to = index;
-      if (from > index && clientY < mid) to = index;
+      if (index > from && clientY > mid) to = index;
+      if (index < from && clientY < mid) to = Math.min(to, index);
     });
     if (to === from) return;
     const next = [...techniques];
@@ -106,21 +106,56 @@ export function ClassForm({
     update("techniques", next);
   }
 
-  function beginDrag(id: string, event: React.PointerEvent<HTMLElement>) {
-    if (event.button !== 0) return;
-    draggingIdRef.current = id;
-    setDraggingId(id);
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId);
-    } catch {
-      // A pointer that is already gone cannot be captured.
-    }
-  }
+  const placeDraggedRef = useRef(placeDragged);
+  placeDraggedRef.current = placeDragged;
 
   function finishDrag() {
     draggingIdRef.current = null;
     setDraggingId(null);
   }
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (!reordering || !list) return;
+    const reorderList = list;
+    let activeId: string | null = null;
+
+    function onDown(event: PointerEvent) {
+      if (event.button !== 0) return;
+      const row = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-tech-id]") : null;
+      const id = row?.getAttribute("data-tech-id");
+      if (!id) return;
+      event.preventDefault();
+      activeId = id;
+      draggingIdRef.current = id;
+      setDraggingId(id);
+      reorderList.setPointerCapture(event.pointerId);
+    }
+
+    function onMove(event: PointerEvent) {
+      if (!activeId) return;
+      event.preventDefault();
+      placeDraggedRef.current(event.clientY);
+    }
+
+    function onUp(event: PointerEvent) {
+      if (!activeId || event.pointerId === undefined) return;
+      activeId = null;
+      draggingIdRef.current = null;
+      setDraggingId(null);
+    }
+
+    reorderList.addEventListener("pointerdown", onDown, { passive: false });
+    reorderList.addEventListener("pointermove", onMove, { passive: false });
+    reorderList.addEventListener("pointerup", onUp);
+    reorderList.addEventListener("pointercancel", onUp);
+    return () => {
+      reorderList.removeEventListener("pointerdown", onDown);
+      reorderList.removeEventListener("pointermove", onMove);
+      reorderList.removeEventListener("pointerup", onUp);
+      reorderList.removeEventListener("pointercancel", onUp);
+    };
+  }, [reordering]);
 
   function move(index: number, direction: -1 | 1) {
     const next = [...draft.techniques];
@@ -250,21 +285,13 @@ export function ClassForm({
         {zoomed ? (
           <div className="reorder-zoom">
             <p className="help">Titles only. Drag a row to change the teaching order, then come back for notes.</p>
-            <div
-              className="reorder-list"
-              data-reorder-list
-              onPointerMove={(event) => { if (draggingIdRef.current) placeDragged(event.clientY); }}
-              onPointerUp={finishDrag}
-              onPointerCancel={finishDrag}
-            >
+            <div className="reorder-list" data-reorder-list ref={listRef}>
               {draft.techniques.map((item, index) => (
                 <div
                   key={item.techniqueId}
                   className={draggingId === item.techniqueId ? "reorder-row dragging" : "reorder-row"}
                   data-tech-id={item.techniqueId}
                   aria-label={`Drag ${item.name}`}
-                  onPointerDown={(event) => beginDrag(item.techniqueId, event)}
-                  onPointerMove={(event) => { if (draggingIdRef.current === item.techniqueId) placeDragged(event.clientY); }}
                 >
                   <span className="reorder-index">{index + 1}</span>
                   <strong>{item.name}</strong>
