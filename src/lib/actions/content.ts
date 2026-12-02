@@ -197,7 +197,7 @@ export async function classNotesAction(classId: string, techniqueId: string, not
   }
 }
 
-export async function systemTechniquesAction(systemId: string): Promise<ActionResult<{ techniques: { techniqueId: string; name: string; summary: string; systemName: string | null; notes: string }[] }>> {
+export async function systemTechniquesAction(systemId: string): Promise<ActionResult<{ techniques: { techniqueId: string; name: string; summary: string; systemName: string | null; notes: string; concept: boolean }[] }>> {
   try {
     const user = await writerContext();
     const techniques = techniquesForSystemClass(user, systemId);
@@ -213,7 +213,7 @@ export async function classCopyAction(classId: string): Promise<ActionResult<{
   objectives: string;
   warmupNotes: string;
   notes: string;
-  techniques: { techniqueId: string; name: string; summary: string; systemName: string | null; notes: string }[];
+  techniques: { techniqueId: string; name: string; summary: string; systemName: string | null; notes: string; concept: boolean }[];
 }>> {
   try {
     const user = await writerContext();
