@@ -1,5 +1,7 @@
+import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import zlib from "zlib";
 import { BlobNotFoundError, del, get, head, put } from "@vercel/blob";
 import { checkpointDb, clearJournalDirty, closeDb, databaseFile, journalDirty, markJournalDirty } from "./db";
 import { flushRemoteDeletions } from "./storage";
@@ -9,8 +11,25 @@ const LOCK_KEY = "journal/lock";
 const FRESH_MS = 800;
 
 let memoryEtag = "";
+/** SHA-256 of the SQLite bytes this instance last downloaded or uploaded, so an unchanged file is never re-sent. */
+let syncedHash = "";
 let pulling: Promise<void> | null = null;
 let freshUntil = 0;
+
+function sha256(bytes: Uint8Array) {
+  return crypto.createHash("sha256").update(bytes).digest("hex");
+}
+
+/** The journal travels gzip-compressed. SQLite files shrink a lot, and every byte counts against Fast Origin Transfer. */
+export function encodeJournal(bytes: Uint8Array) {
+  return zlib.gzipSync(bytes, { level: 9 });
+}
+
+/** Reads a gzip file or a raw SQLite file, so a journal saved by the older uncompressed code still opens. */
+export function decodeJournal(bytes: Uint8Array) {
+  if (bytes.length > 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) return zlib.gunzipSync(bytes);
+  return Buffer.from(bytes);
+}
 
 export function journalIsRemote() {
   return process.env.JOURNAL_STORE === "blob" && Boolean(process.env.BLOB_READ_WRITE_TOKEN);
@@ -46,14 +65,16 @@ async function doPull() {
     markFresh();
     return;
   }
-  const result = await get(JOURNAL_KEY, { access: "private", useCache: false, ifNoneMatch: memoryEtag || undefined });
+  const result = await get(JOURNAL_KEY, { access: "private", useCache: false, ifNoneMatch: memoryEtag && fs.existsSync(file) ? memoryEtag : undefined });
   if (!result) return;
   if (result.statusCode === 304) {
     memoryEtag = etag;
     markFresh();
     return;
   }
-  const bytes = Buffer.from(await new Response(result.stream).arrayBuffer());
+  const downloaded = Buffer.from(await new Response(result.stream).arrayBuffer());
+  const bytes = decodeJournal(downloaded);
+  console.info(`journal pull: ${downloaded.length} bytes transferred, ${bytes.length} bytes on disk`);
   if (journalDirty()) return;
   closeDb();
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -62,6 +83,7 @@ async function doPull() {
   fs.renameSync(tmp, file);
   for (const suffix of ["-wal", "-shm"]) fs.rmSync(file + suffix, { force: true });
   memoryEtag = result.blob.etag || etag;
+  syncedHash = sha256(bytes);
   markFresh();
 }
 
@@ -77,15 +99,20 @@ export async function persistJournal() {
       checkpointDb();
       const bytes = fs.readFileSync(file);
       clearJournalDirty();
+      const hash = sha256(bytes);
+      if (hash === syncedHash) continue;
       try {
-        const saved = await put(JOURNAL_KEY, bytes, {
+        const body = encodeJournal(bytes);
+        const saved = await put(JOURNAL_KEY, body, {
           access: "private",
           addRandomSuffix: false,
           allowOverwrite: true,
-          contentType: "application/vnd.sqlite3",
+          contentType: "application/gzip",
           cacheControlMaxAge: 0,
         });
+        console.info(`journal push: ${body.length} bytes transferred, ${bytes.length} bytes on disk`);
         memoryEtag = saved.etag;
+        syncedHash = hash;
         markFresh();
       } catch (error) {
         markJournalDirty();

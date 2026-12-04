@@ -22,7 +22,7 @@ The first database can include a labeled example library so the calendar and sys
 
 Serving private Vercel Blob videos runs every byte through a Vercel Function, which uses up Fast Origin Transfer on the Hobby plan. With `MEDIA_STORAGE_PROVIDER=s3` the files live in a Cloudflare R2 bucket instead (any S3-compatible bucket works). `/api/media/...` still checks who may see the file, then answers with a `302` to a signed R2 link that lasts one hour. The browser uploads straight to R2 with a signed `PUT`. Video bytes never pass through the app. Seeking works because R2 answers the browser's `Range` requests itself.
 
-Every media row records its own `storage_provider`, so `local`, `blob` and `s3` files can live side by side. Rows that still say `blob` keep playing from Blob until they are migrated. The journal itself can stay on Blob (`JOURNAL_STORE=blob`). It is a small file.
+Every media row records its own `storage_provider`, so `local`, `blob` and `s3` files can live side by side. Rows that still say `blob` keep playing from Blob until they are migrated. The journal itself can stay on Blob (`JOURNAL_STORE=blob`). It is a small file. It is saved gzip-compressed (a raw SQLite file from older versions still loads), and a save that changes nothing is skipped, to keep Blob transfer low. `scripts/migrate-blob-to-r2.mjs` expects the raw file, so gunzip a downloaded `journal/app.db` first if you point it at the live journal.
 
 R2 is free up to 10 GB-month of storage, 1 million writes and 10 million reads a month, with no egress fee. There is no hard spending cap on R2, so set a budget alert in Cloudflare.
 
