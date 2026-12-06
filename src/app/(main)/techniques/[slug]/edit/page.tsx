@@ -8,6 +8,7 @@ import { NotFoundError } from "@/lib/errors";
 import { VIDEO_TYPES } from "@/lib/constants";
 import { getSettings } from "@/lib/settings";
 import { directUploads } from "@/lib/storage";
+import { listInstructionals } from "@/lib/services/instructionals";
 import { listImages, listVideos } from "@/lib/services/media";
 import { systemTree } from "@/lib/services/taxonomy";
 import { requireVisibleTechnique, techniqueChoices, techniqueRelations, techniqueTaxonomy } from "@/lib/services/techniques";
@@ -29,6 +30,7 @@ export default async function EditTechniquePage({ params }: { params: Promise<{ 
   const taxonomy = techniqueTaxonomy(technique.id);
   const relations = techniqueRelations(technique.id).filter((item) => item.outgoing);
   const videos = listVideos(technique.id);
+  const instructionals = listInstructionals(false);
   const images = listImages(technique.id);
   return (
     <div className="stack">
@@ -97,12 +99,21 @@ export default async function EditTechniquePage({ params }: { params: Promise<{ 
               description: String(formData.get("description") || ""),
               notes,
               isPrimary: formData.get("primary") === "1",
+              instructionalId: String(formData.get("instructionalId") || "") || null,
             });
           }}>
             <label className="field"><span>Title</span><input className="input" name="title" defaultValue={video.title} /></label>
             <label className="field"><span>Label</span>
               <select className="select" name="videoType" defaultValue={video.video_type}>
                 {VIDEO_TYPES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+              </select>
+            </label>
+            <label className="field"><span>Instructional</span>
+              <select className="select" name="instructionalId" defaultValue={video.instructional_id || ""}>
+                <option value="">Not from an instructional</option>
+                {instructionals.map((item) => (
+                  <option key={item.id} value={item.id}>{item.instructor ? `${item.name} · ${item.instructor}` : item.name}</option>
+                ))}
               </select>
             </label>
             <label className="check"><input type="checkbox" name="primary" value="1" defaultChecked={video.isPrimary} /> Primary demonstration</label>

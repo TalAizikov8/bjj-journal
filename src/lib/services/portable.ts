@@ -20,8 +20,11 @@ export function exportPortable() {
     relations: all("SELECT * FROM technique_relations"),
     videos: all(
       `SELECT id, technique_id, title, description, video_type, storage_provider, storage_key, original_filename, mime_type,
-              file_size, duration_seconds, width, height, sort_order, is_primary, upload_status, timestamp_notes, created_at
+              file_size, duration_seconds, width, height, sort_order, is_primary, upload_status, timestamp_notes,
+              instructional_id, instructional_order, created_at
        FROM technique_videos`,
+    ),
+    instructionals: all("SELECT id, name, slug, instructor, notes, created_at, updated_at FROM instructionals"),
     ),
     images: all("SELECT * FROM technique_media"),
     classes: all("SELECT * FROM classes"),
@@ -45,6 +48,7 @@ const COLUMNS = {
   ],
   classTechniques: ["id", "class_id", "technique_id", "sort_order", "class_specific_notes", "is_concept", "created_at"],
   relations: ["id", "source_technique_id", "target_technique_id", "relation_type", "notes"],
+  instructionals: ["id", "name", "slug", "instructor", "notes", "created_at", "updated_at"],
 } as const;
 
 function asRows(value: unknown) {
@@ -137,6 +141,24 @@ export function importPortable(actor: Actor, raw: unknown) {
       remember(typeof row.id === "string" && insertNew("class_techniques", COLUMNS.classTechniques, row, row.id));
     }
     for (const row of asRows(bundle.relations)) remember(typeof row.id === "string" && insertNew("technique_relations", COLUMNS.relations, row, row.id));
+    for (const row of asRows(bundle.instructionals)) {
+      remember(typeof row.id === "string" && insertNew("instructionals", COLUMNS.instructionals, row, row.id));
+    }
+    for (const row of asRows(bundle.videos)) {
+      if (typeof row.id !== "string" || !("instructional_id" in row)) continue;
+      if (!get("SELECT 1 AS ok FROM technique_videos WHERE id = ?", [row.id])) {
+        report.skipped += 1;
+        continue;
+      }
+      let instructionalId = typeof row.instructional_id === "string" && row.instructional_id ? row.instructional_id : null;
+      if (instructionalId && !get("SELECT 1 AS ok FROM instructionals WHERE id = ?", [instructionalId])) instructionalId = null;
+      run("UPDATE technique_videos SET instructional_id = ?, instructional_order = ? WHERE id = ?", [
+        instructionalId,
+        Number(row.instructional_order) || 0,
+        row.id,
+      ]);
+      report.inserted += 1;
+    }
     for (const row of asRows(bundle.techniqueSystems)) {
       const techniqueId = String(row.technique_id || "");
       const systemId = String(row.system_id || "");

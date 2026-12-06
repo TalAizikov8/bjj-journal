@@ -3,6 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { formatClock } from "@/lib/format";
 
+const players = new Set<HTMLVideoElement>();
+
+function pauseOthers(current: HTMLVideoElement) {
+  for (const player of players) {
+    if (player !== current && !player.paused) player.pause();
+  }
+}
+
 export function VideoPlayer({
   src,
   title,
@@ -21,6 +29,18 @@ export function VideoPlayer({
     const saved = Number(localStorage.getItem(storageKey) || 0);
     if (saved > 5) setResume(saved);
   }, [storageKey]);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    players.add(video);
+    const onPlay = () => pauseOthers(video);
+    video.addEventListener("play", onPlay);
+    return () => {
+      video.removeEventListener("play", onPlay);
+      players.delete(video);
+    };
+  }, []);
 
   function remember() {
     const video = ref.current;

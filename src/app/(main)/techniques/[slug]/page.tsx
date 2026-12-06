@@ -69,7 +69,12 @@ export default async function TechniquePage({ params }: { params: Promise<{ slug
       <div className="grid-2">
         <div className="stack">
           {primary ? (
-            <VideoPlayer src={`/api/media/videos/${primary.id}`} title={primary.title} notes={primary.notes} />
+            <>
+              {primary.instructional_slug && primary.instructional_name ? (
+                <p className="meta">From <Link href={`/instructionals/${primary.instructional_slug}`}>{primary.instructional_name}</Link></p>
+              ) : null}
+              <VideoPlayer src={`/api/media/videos/${primary.id}`} title={primary.title} notes={primary.notes} />
+            </>
           ) : (
             <div className="card empty">
               <h2>No video yet</h2>
@@ -100,6 +105,9 @@ export default async function TechniquePage({ params }: { params: Promise<{ slug
             <section key={video.id} id={`video-${video.id}`} className="stack">
               <div className="kicker">{video.video_type}</div>
               <h3>{video.title}</h3>
+              {video.instructional_slug && video.instructional_name ? (
+                <p className="meta">From <Link href={`/instructionals/${video.instructional_slug}`}>{video.instructional_name}</Link></p>
+              ) : null}
               <VideoPlayer src={`/api/media/videos/${video.id}`} title={video.title} notes={video.notes} />
             </section>
           ))}

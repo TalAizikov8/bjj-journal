@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
   { href: "/classes", label: "Classes & Library", icon: "classes" },
   { href: "/systems", label: "Browse Systems", icon: "systems" },
+  { href: "/instructionals", label: "Instructionals", icon: "instructionals" },
   { href: "/techniques", label: "All Techniques", icon: "techniques" },
 ] as const;
 
@@ -109,7 +110,7 @@ export function Shell({
         {LINKS.map((link) => (
           <Link key={link.href} href={link.href} className={active(link.href) ? "active" : ""}>
             <Mark name={link.icon} />
-            {link.label.split(" ")[0]}
+            <span>{link.label.split(" ")[0]}</span>
           </Link>
         ))}
         <button type="button" onClick={() => setMenu(true)}>
@@ -137,7 +138,7 @@ export function Shell({
   );
 }
 
-function Mark({ name }: { name: "dashboard" | "classes" | "systems" | "techniques" | "admin" | "collapse" | "expand" | "more" }) {
+function Mark({ name }: { name: "dashboard" | "classes" | "systems" | "instructionals" | "techniques" | "admin" | "collapse" | "expand" | "more" }) {
   const common = {
     width: 18,
     height: 18,
@@ -174,6 +175,15 @@ function Mark({ name }: { name: "dashboard" | "classes" | "systems" | "technique
         <path d="M12 3.5 20 8 12 12.5 4 8 12 3.5z" />
         <path d="M4 12.2 12 16.7 20 12.2" />
         <path d="M4 16.4 12 20.9 20 16.4" />
+      </svg>
+    );
+  }
+  if (name === "instructionals") {
+    return (
+      <svg {...common}>
+        <path d="M5 5.5h6.2v13H7.2A2.2 2.2 0 0 1 5 16.3V5.5z" />
+        <path d="M11.2 5.5H19v10.8a2.2 2.2 0 0 1-2.2 2.2h-5.6v-13z" />
+        <path d="M11.2 5.5v13" />
       </svg>
     );
   }

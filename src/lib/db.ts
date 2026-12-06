@@ -121,6 +121,43 @@ function migrate(db: DatabaseSync) {
       throw error;
     }
   }
+  if (current.version < 5) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS instructionals (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          slug TEXT NOT NULL UNIQUE,
+          instructor TEXT NOT NULL DEFAULT '',
+          notes TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )
+      `);
+      const videos = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'technique_videos'").get();
+      if (videos) {
+        const columns = db.prepare("PRAGMA table_info(technique_videos)").all() as { name: string }[];
+        if (!columns.some((column) => column.name === "instructional_id")) {
+          db.exec("ALTER TABLE technique_videos ADD COLUMN instructional_id TEXT REFERENCES instructionals(id) ON DELETE SET NULL");
+        }
+        if (!columns.some((column) => column.name === "instructional_order")) {
+          db.exec("ALTER TABLE technique_videos ADD COLUMN instructional_order INTEGER NOT NULL DEFAULT 0");
+        }
+        db.exec("CREATE INDEX IF NOT EXISTS idx_videos_instructional ON technique_videos(instructional_id, instructional_order)");
+      }
+      db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)").run(5, new Date().toISOString());
+      db.exec("COMMIT");
+      markJournalDirty();
+    } catch (error) {
+      try {
+        db.exec("ROLLBACK");
+      } catch {
+        // The transaction may already be closed.
+      }
+      throw error;
+    }
+  }
 }
 
 export function getDb() {

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { actionError } from "../action-result";
 import { adminContext, writerContext } from "../guard";
 import { getCurrentUser } from "../session";
@@ -22,6 +23,12 @@ import {
 } from "../services/classes";
 import { deleteView, saveView } from "../services/catalogue";
 import { clearExamples, loadExamples } from "../services/examples";
+import {
+  createInstructional,
+  deleteInstructional,
+  moveInstructionalVideo,
+  updateInstructional,
+} from "../services/instructionals";
 import { deleteImage, deleteVideo, setCover, updateVideo } from "../services/media";
 import {
   createTechnique,
@@ -307,6 +314,7 @@ export async function updateVideoAction(input: {
   description: string;
   notes: { seconds: number; note: string }[];
   isPrimary: boolean;
+  instructionalId?: string | null;
   durationSeconds?: number | null;
   width?: number | null;
   height?: number | null;
@@ -316,6 +324,66 @@ export async function updateVideoAction(input: {
     updateVideo(user, input.id, input);
     refresh();
     return { ok: true, message: "Video details saved." };
+  } catch (error) {
+    return actionError(error);
+  } finally {
+    await persistJournal();
+  }
+}
+
+export async function createInstructionalAction(formData: FormData) {
+  let slug = "";
+  try {
+    const user = await writerContext();
+    slug = createInstructional(user, {
+      name: String(formData.get("name") || ""),
+      instructor: String(formData.get("instructor") || ""),
+    }).slug;
+    refresh();
+  } catch (error) {
+    return actionError(error);
+  } finally {
+    await persistJournal();
+  }
+  redirect(`/instructionals/${slug}`);
+}
+
+export async function updateInstructionalAction(id: string, formData: FormData) {
+  try {
+    const user = await writerContext();
+    updateInstructional(user, id, {
+      name: String(formData.get("name") || ""),
+      instructor: String(formData.get("instructor") || ""),
+      notes: String(formData.get("notes") || ""),
+    });
+    refresh();
+    return { ok: true, message: "Instructional saved." };
+  } catch (error) {
+    return actionError(error);
+  } finally {
+    await persistJournal();
+  }
+}
+
+export async function deleteInstructionalAction(id: string) {
+  try {
+    const user = await writerContext();
+    deleteInstructional(user, id);
+    refresh();
+  } catch (error) {
+    return actionError(error);
+  } finally {
+    await persistJournal();
+  }
+  redirect("/instructionals");
+}
+
+export async function moveInstructionalVideoAction(videoId: string, direction: -1 | 1) {
+  try {
+    const user = await writerContext();
+    moveInstructionalVideo(user, videoId, direction);
+    refresh();
+    return { ok: true };
   } catch (error) {
     return actionError(error);
   } finally {

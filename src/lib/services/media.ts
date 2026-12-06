@@ -5,6 +5,7 @@ import { NotFoundError, PermissionError, ValidationError } from "../errors";
 import { parseJson } from "../json";
 import type { DetectedMedia } from "../media-sniff";
 import { imageByteLimit, videoByteLimit } from "../settings";
+import { placeVideoInInstructional } from "./instructionals";
 import { newId, nowIso } from "../slug";
 import { queueDeletion, saveBuffer, type StorageProvider } from "../storage";
 import type { Actor, TimestampNote, VideoType } from "../types";
@@ -36,10 +37,17 @@ export function listVideos(techniqueId: string) {
     timestamp_notes: string;
     original_filename: string;
     created_at: string;
+    instructional_id: string | null;
+    instructional_name: string | null;
+    instructional_slug: string | null;
   }>(
-    `SELECT id, title, description, video_type, mime_type, file_size, duration_seconds, width, height, sort_order,
-            is_primary, upload_status, timestamp_notes, original_filename, created_at
-     FROM technique_videos WHERE technique_id = ? ORDER BY is_primary DESC, sort_order ASC, created_at ASC`,
+    `SELECT v.id, v.title, v.description, v.video_type, v.mime_type, v.file_size, v.duration_seconds, v.width, v.height, v.sort_order,
+            v.is_primary, v.upload_status, v.timestamp_notes, v.original_filename, v.created_at, v.instructional_id,
+            i.name AS instructional_name, i.slug AS instructional_slug
+     FROM technique_videos v
+     LEFT JOIN instructionals i ON i.id = v.instructional_id
+     WHERE v.technique_id = ?
+     ORDER BY v.is_primary DESC, v.sort_order ASC, v.created_at ASC`,
     [techniqueId],
   ).map((row) => ({
     ...row,
@@ -146,7 +154,7 @@ export function deleteVideo(actor: Actor, videoId: string) {
   tx(() => removeVideoRecord(actor, videoId, true));
 }
 
-export function updateVideo(actor: Actor, videoId: string, input: { title: string; videoType: VideoType; description: string; notes: TimestampNote[]; isPrimary: boolean; durationSeconds?: number | null; width?: number | null; height?: number | null }) {
+export function updateVideo(actor: Actor, videoId: string, input: { title: string; videoType: VideoType; description: string; notes: TimestampNote[]; isPrimary: boolean; instructionalId?: string | null; durationSeconds?: number | null; width?: number | null; height?: number | null }) {
   assertWrite(actor);
   const row = get<{ technique_id: string }>("SELECT technique_id FROM technique_videos WHERE id = ?", [videoId]);
   if (!row) throw new NotFoundError();
@@ -156,6 +164,7 @@ export function updateVideo(actor: Actor, videoId: string, input: { title: strin
     .map((note) => ({ seconds: Math.round(note.seconds * 10) / 10, note: note.note.trim().slice(0, 200) }));
   tx(() => {
     if (input.isPrimary) run("UPDATE technique_videos SET is_primary = 0 WHERE technique_id = ?", [row.technique_id]);
+    if (input.instructionalId !== undefined) placeVideoInInstructional(videoId, input.instructionalId || null);
     run(
       `UPDATE technique_videos SET title = ?, video_type = ?, description = ?, timestamp_notes = ?, is_primary = ?,
         duration_seconds = COALESCE(?, duration_seconds), width = COALESCE(?, width), height = COALESCE(?, height)

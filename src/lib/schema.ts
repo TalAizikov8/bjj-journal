@@ -159,6 +159,16 @@ CREATE TABLE technique_tags (
   PRIMARY KEY (technique_id, tag_id)
 );
 
+CREATE TABLE instructionals (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  slug TEXT NOT NULL UNIQUE,
+  instructor TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
 CREATE TABLE technique_videos (
   id TEXT PRIMARY KEY,
   technique_id TEXT NOT NULL REFERENCES techniques(id) ON DELETE CASCADE,
@@ -178,9 +188,12 @@ CREATE TABLE technique_videos (
   is_primary INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),
   upload_status TEXT NOT NULL DEFAULT 'ready' CHECK (upload_status IN ('uploading', 'ready', 'failed', 'processing')),
   timestamp_notes TEXT NOT NULL DEFAULT '[]',
+  instructional_id TEXT REFERENCES instructionals(id) ON DELETE SET NULL,
+  instructional_order INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
 );
 CREATE INDEX idx_videos_technique ON technique_videos(technique_id, sort_order);
+CREATE INDEX idx_videos_instructional ON technique_videos(instructional_id, instructional_order);
 
 CREATE TABLE technique_media (
   id TEXT PRIMARY KEY,
