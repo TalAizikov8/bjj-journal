@@ -331,7 +331,12 @@ export async function updateVideoAction(input: {
   }
 }
 
-export async function createInstructionalAction(formData: FormData) {
+function formFailure(error: unknown): never {
+  const result = actionError(error);
+  throw new Error(result.error || "That could not be saved.");
+}
+
+export async function createInstructionalAction(formData: FormData): Promise<void> {
   let slug = "";
   try {
     const user = await writerContext();
@@ -341,14 +346,14 @@ export async function createInstructionalAction(formData: FormData) {
     }).slug;
     refresh();
   } catch (error) {
-    return actionError(error);
+    formFailure(error);
   } finally {
     await persistJournal();
   }
   redirect(`/instructionals/${slug}`);
 }
 
-export async function updateInstructionalAction(id: string, formData: FormData) {
+export async function updateInstructionalAction(id: string, formData: FormData): Promise<void> {
   try {
     const user = await writerContext();
     updateInstructional(user, id, {
@@ -357,21 +362,20 @@ export async function updateInstructionalAction(id: string, formData: FormData) 
       notes: String(formData.get("notes") || ""),
     });
     refresh();
-    return { ok: true, message: "Instructional saved." };
   } catch (error) {
-    return actionError(error);
+    formFailure(error);
   } finally {
     await persistJournal();
   }
 }
 
-export async function deleteInstructionalAction(id: string) {
+export async function deleteInstructionalAction(id: string): Promise<void> {
   try {
     const user = await writerContext();
     deleteInstructional(user, id);
     refresh();
   } catch (error) {
-    return actionError(error);
+    formFailure(error);
   } finally {
     await persistJournal();
   }

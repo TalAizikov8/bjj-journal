@@ -25,7 +25,6 @@ export function exportPortable() {
        FROM technique_videos`,
     ),
     instructionals: all("SELECT id, name, slug, instructor, notes, created_at, updated_at FROM instructionals"),
-    ),
     images: all("SELECT * FROM technique_media"),
     classes: all("SELECT * FROM classes"),
     instructors: all("SELECT * FROM class_instructors"),
