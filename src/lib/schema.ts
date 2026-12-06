@@ -150,8 +150,10 @@ CREATE TABLE technique_systems (
   technique_id TEXT NOT NULL REFERENCES techniques(id) ON DELETE CASCADE,
   system_id TEXT NOT NULL REFERENCES systems(id) ON DELETE RESTRICT,
   is_primary INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),
+  position INTEGER,
   PRIMARY KEY (technique_id, system_id)
 );
+CREATE INDEX idx_ts_system_position ON technique_systems(system_id, position);
 
 CREATE TABLE technique_tags (
   technique_id TEXT NOT NULL REFERENCES techniques(id) ON DELETE CASCADE,

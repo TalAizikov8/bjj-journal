@@ -24,9 +24,20 @@ export type TechniqueDraft = {
   status: "draft" | "published" | "archived";
   systemIds: string[];
   primarySystemId: string;
+  /** Order in each ticked system, as typed (blank = no number). */
+  systemPositions: Record<string, string>;
   tagNames: string;
   relations: { targetId: string; type: string; notes: string }[];
 };
+
+function positionsFor(draft: TechniqueDraft) {
+  const positions: Record<string, number | null> = {};
+  for (const systemId of draft.systemIds) {
+    const value = Number.parseInt((draft.systemPositions[systemId] || "").trim(), 10);
+    positions[systemId] = Number.isInteger(value) && value >= 1 && value <= 9999 ? value : null;
+  }
+  return positions;
+}
 
 export function TechniqueForm({
   techniqueId,
@@ -83,6 +94,7 @@ export function TechniqueForm({
               status: draft.status,
               systemIds: draft.systemIds,
               primarySystemId: draft.primarySystemId || null,
+              systemPositions: positionsFor(draft),
               tagNames: draft.tagNames.split(",").map((item) => item.trim()).filter(Boolean),
               relations: draft.relations.filter((item) => item.targetId),
             },
@@ -144,7 +156,7 @@ export function TechniqueForm({
 
       <section className="card stack" id="filing">
         <div className="kicker">Where it lives</div>
-        <p className="help">Tick the most specific shelf. Opening Guard System still lists everything filed under Closed guard. The home dot is the path shown in the library.</p>
+        <p className="help">Tick the most specific shelf. Opening Guard System still lists everything filed under Closed guard. The home dot is the path shown in the library. Order in series sets where it sits in that shelf (1 = first, usually the video number); leave it blank to list it after the numbered ones.</p>
         <div className="system-tree">
           {systems.map((system) => {
             const on = draft.systemIds.includes(system.id);
@@ -162,6 +174,25 @@ export function TechniqueForm({
                   <input type="radio" name="primarySystem" checked={draft.primarySystemId === system.id} disabled={!on} onChange={() => update("primarySystemId", system.id)} aria-label={`Home shelf ${system.trail}`} />
                   Home
                 </span>
+                {on ? (
+                  <span className="home series-order">
+                    Order in series
+                    <input
+                      className="input input-order"
+                      type="number"
+                      min={1}
+                      max={9999}
+                      step={1}
+                      inputMode="numeric"
+                      name={`order-${system.id}`}
+                      value={draft.systemPositions[system.id] ?? ""}
+                      onChange={(event) => update("systemPositions", { ...draft.systemPositions, [system.id]: event.target.value })}
+                      onClick={(event) => event.stopPropagation()}
+                      aria-label={`Order in series ${system.trail}`}
+                      placeholder="#"
+                    />
+                  </span>
+                ) : null}
               </label>
             );
           })}

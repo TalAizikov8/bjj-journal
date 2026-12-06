@@ -219,6 +219,13 @@ p { margin: 0; }
 .system-tree .crumb { color: var(--faint); font-size: 12px; }
 .system-tree .home { margin-left: auto; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; opacity: 0; }
 .system-tree .check:hover .home, .system-tree .check:has(input[type="radio"]:checked) .home { opacity: 1; }
+.system-tree .home.series-order { margin-left: 8px; opacity: 1; }
+.system-tree .input-order { width: 68px; padding: 4px 8px; font-size: 13px; }
+.series-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.series-list li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.series-list .series-num { min-width: 28px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.series-list .series-name { flex: 1; }
+.series-num-inline { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 6px; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .filter-pop { position: relative; }
 .filter-pop summary { list-style: none; cursor: pointer; }

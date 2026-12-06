@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { readerContext } from "@/lib/guard";
 import { searchTechniques } from "@/lib/services/catalogue";
-import { ancestorSystems, findSystemBySlug, listSystems, systemTechniqueCount } from "@/lib/services/taxonomy";
+import { ancestorSystems, findSystemBySlug, listSystems, systemFamilyIds, systemTechniqueCount } from "@/lib/services/taxonomy";
 import { labelFor } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -24,8 +24,8 @@ export default async function SystemPage({
   const allSystems = listSystems();
   const ancestors = ancestorSystems(system.id).filter((item) => item.status === "active");
   const children = allSystems.filter((item) => item.parent_id === system.id);
-  const home = searchTechniques(user, { systemIds: [system.id], homeOnly: true, pageSize: 60 });
-  const filed = searchTechniques(user, { systemIds: [system.id], pageSize: 60 });
+  const home = searchTechniques(user, { systemIds: [system.id], homeOnly: true, orderSystemIds: [system.id], pageSize: 60 });
+  const filed = searchTechniques(user, { systemIds: [system.id], orderSystemIds: systemFamilyIds(system.id), pageSize: 60 });
   const result = showAll ? filed : home;
   const others = filed.total - home.total;
   return (
@@ -96,7 +96,7 @@ export default async function SystemPage({
             {result.items.map((item) => (
               <Link key={item.id} href={`/techniques/${item.slug}`} className="tech-card">
                 <span className="chip">{labelFor(settings.giOptions, item.giStatus)}</span>
-                <h3>{item.name}</h3>
+                <h3>{item.position ? <span className="series-num-inline">{item.position}.</span> : null}{item.name}</h3>
                 <p>{item.summary}</p>
                 <p className="meta">{item.systemName || "Unfiled"}</p>
               </Link>

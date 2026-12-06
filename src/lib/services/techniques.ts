@@ -128,12 +128,20 @@ function normalizeLinks(input: TechniqueInput) {
 
 function replaceLinks(techniqueId: string, input: TechniqueInput) {
   const links = normalizeLinks(input);
+  const saved = new Map(
+    all<{ system_id: string; position: number | null }>("SELECT system_id, position FROM technique_systems WHERE technique_id = ?", [
+      techniqueId,
+    ]).map((row) => [row.system_id, row.position]),
+  );
+  const requested = input.systemPositions ?? {};
   run("DELETE FROM technique_systems WHERE technique_id = ?", [techniqueId]);
   for (const systemId of links.systemIds) {
-    run("INSERT INTO technique_systems (technique_id, system_id, is_primary) VALUES (?, ?, ?)", [
+    const position = Object.prototype.hasOwnProperty.call(requested, systemId) ? requested[systemId] ?? null : saved.get(systemId) ?? null;
+    run("INSERT INTO technique_systems (technique_id, system_id, is_primary, position) VALUES (?, ?, ?, ?)", [
       techniqueId,
       systemId,
       systemId === links.primarySystemId ? 1 : 0,
+      position,
     ]);
   }
 }
@@ -338,8 +346,8 @@ export function permanentlyDeleteTechnique(actor: Actor, id: string) {
 }
 
 export function techniqueTaxonomy(id: string) {
-  const linked = all<{ id: string; name: string; slug: string; is_primary: number }>(
-    `SELECT s.id, s.name, s.slug, ts.is_primary FROM technique_systems ts
+  const linked = all<{ id: string; name: string; slug: string; is_primary: number; position: number | null }>(
+    `SELECT s.id, s.name, s.slug, ts.is_primary, ts.position FROM technique_systems ts
      JOIN systems s ON s.id = ts.system_id WHERE ts.technique_id = ? ORDER BY ts.is_primary DESC, s.name`,
     [id],
   );

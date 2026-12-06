@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { DatabaseSync } from "node:sqlite";
 import { foldCategoriesIntoSystems } from "./fold-categories";
+import { backfillSeriesOrder } from "./series-order-backfill";
 import { SCHEMA_SQL } from "./schema";
 
 type SqlValue = string | number | bigint | null | Uint8Array;
@@ -148,6 +149,48 @@ function migrate(db: DatabaseSync) {
       }
       db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)").run(5, new Date().toISOString());
       db.exec("COMMIT");
+      markJournalDirty();
+    } catch (error) {
+      try {
+        db.exec("ROLLBACK");
+      } catch {
+        // The transaction may already be closed.
+      }
+      throw error;
+    }
+  }
+  if (current.version < 6) {
+    // Order inside a series: a nullable position on each technique-to-system link. Additive only.
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const links = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'technique_systems'").get();
+      if (links) {
+        const columns = db.prepare("PRAGMA table_info(technique_systems)").all() as { name: string }[];
+        if (!columns.some((column) => column.name === "position")) {
+          db.exec("ALTER TABLE technique_systems ADD COLUMN position INTEGER");
+        }
+        db.exec("CREATE INDEX IF NOT EXISTS idx_ts_system_position ON technique_systems(system_id, position)");
+      }
+      db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)").run(6, new Date().toISOString());
+      db.exec("COMMIT");
+      markJournalDirty();
+    } catch (error) {
+      try {
+        db.exec("ROLLBACK");
+      } catch {
+        // The transaction may already be closed.
+      }
+      throw error;
+    }
+  }
+  if (current.version < 7) {
+    // One-off: number the series already published in teaching (video) order. Fills empty positions only.
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const updated = backfillSeriesOrder(db);
+      db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)").run(7, new Date().toISOString());
+      db.exec("COMMIT");
+      if (updated) console.info(`series order backfill: ${updated} positions set`);
       markJournalDirty();
     } catch (error) {
       try {

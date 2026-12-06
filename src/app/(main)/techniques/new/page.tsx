@@ -39,6 +39,7 @@ export default async function NewTechniquePage() {
           status: settings.defaultTechniqueStatus,
           systemIds: [],
           primarySystemId: "",
+          systemPositions: {},
           tagNames: "",
           relations: [],
         }}

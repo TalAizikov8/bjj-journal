@@ -16,6 +16,7 @@
 - [x] Settings, taxonomy management, people, audit log, JSON export, non-destructive import.
 - [x] Labeled example library, removable from Admin → Data.
 - [x] Tests for the relational rules, permissions, and the example library.
+- [x] Series order: `technique_systems.position` numbers techniques inside each system (migration 6, additive). Series pages list numbered ones first, then the rest oldest first. Set it per ticked system on the technique form ("Order in series") or with ↑/↓ + Save order on Admin → Taxonomy → a system. Migration 7 numbered the series published so far in video order (only empty positions).
 
 ## In progress
 - None.
