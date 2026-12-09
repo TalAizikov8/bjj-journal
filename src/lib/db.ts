@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { DatabaseSync } from "node:sqlite";
 import { foldCategoriesIntoSystems } from "./fold-categories";
+import { seedPlannedClasses } from "./planned-classes";
 import { backfillSeriesOrder } from "./series-order-backfill";
 import { SCHEMA_SQL } from "./schema";
 
@@ -191,6 +192,24 @@ function migrate(db: DatabaseSync) {
       db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)").run(7, new Date().toISOString());
       db.exec("COMMIT");
       if (updated) console.info(`series order backfill: ${updated} positions set`);
+      markJournalDirty();
+    } catch (error) {
+      try {
+        db.exec("ROLLBACK");
+      } catch {
+        // The transaction may already be closed.
+      }
+      throw error;
+    }
+  }
+  if (current.version < 8) {
+    // One-off: the two Half Guard Retention lesson plans. Matches techniques by slug; never overwrites a class.
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const created = seedPlannedClasses(db);
+      db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)").run(8, new Date().toISOString());
+      db.exec("COMMIT");
+      if (created) console.info(`planned classes: ${created} created`);
       markJournalDirty();
     } catch (error) {
       try {

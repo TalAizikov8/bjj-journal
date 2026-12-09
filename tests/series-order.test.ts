@@ -117,7 +117,7 @@ test("an existing journal gains the order column without losing links, and the p
       { technique_id: "t4", system_id: "s1", is_primary: 0, position: null },
       { technique_id: "t2", system_id: "s2", is_primary: 0, position: null },
     ]);
-    expect(get<{ version: number }>("SELECT MAX(version) AS version FROM schema_migrations")?.version).toBe(7);
+    expect(get<{ version: number }>("SELECT MAX(version) AS version FROM schema_migrations")?.version).toBe(8);
   } finally {
     for (const suffix of ["", "-wal", "-shm"]) fs.rmSync(legacy + suffix, { force: true });
   }
