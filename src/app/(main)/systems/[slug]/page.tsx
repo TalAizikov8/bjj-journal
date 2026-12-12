@@ -94,7 +94,7 @@ export default async function SystemPage({
         ) : (
           <div className="tech-grid">
             {result.items.map((item) => (
-              <Link key={item.id} href={`/techniques/${item.slug}`} className="tech-card">
+              <Link key={item.id} href={`/techniques/${item.slug}?system=${system.slug}${showAll ? "&all=1" : ""}`} className="tech-card">
                 <span className="chip">{labelFor(settings.giOptions, item.giStatus)}</span>
                 <h3>{item.name}</h3>
                 <p>{item.summary}</p>

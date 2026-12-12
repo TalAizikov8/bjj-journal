@@ -6,16 +6,55 @@ import { deleteTechniqueAction, setTechniqueStatusAction } from "@/lib/actions/c
 import { canWrite, readerContext } from "@/lib/guard";
 import { formatClassDate } from "@/lib/format";
 import { renderMarkdown } from "@/lib/markdown";
-import { searchClasses } from "@/lib/services/catalogue";
+import { searchClasses, techniqueSequence } from "@/lib/services/catalogue";
 import { labelFor } from "@/lib/settings";
 import { listImages, listVideos } from "@/lib/services/media";
+import { instructionalBySlug, instructionalVideos } from "@/lib/services/instructionals";
+import { findSystemBySlug } from "@/lib/services/taxonomy";
 import { difficultyLabel, requireVisibleTechnique, teachingHistory, techniqueRelations, techniqueTaxonomy, typeLabels } from "@/lib/services/techniques";
 import { NotFoundError } from "@/lib/errors";
 
+function SequenceNav({
+  sequence,
+  context,
+}: {
+  sequence: { index: number; total: number; previous: { name: string; slug: string } | null; next: { name: string; slug: string } | null } | null;
+  context: { system?: string; all?: string; instructional?: string };
+}) {
+  if (!sequence || sequence.total < 2) return null;
+  return (
+    <div className="spread">
+      {sequence.previous ? (
+        <Link className="btn btn-small" href={sequenceHref(sequence.previous.slug, context)}>Previous · {sequence.previous.name}</Link>
+      ) : <span />}
+      <span className="meta">{sequence.index + 1} of {sequence.total}</span>
+      {sequence.next ? (
+        <Link className="btn btn-small btn-primary" href={sequenceHref(sequence.next.slug, context)}>Next · {sequence.next.name}</Link>
+      ) : <span />}
+    </div>
+  );
+}
+
 export const dynamic = "force-dynamic";
 
-export default async function TechniquePage({ params }: { params: Promise<{ slug: string }> }) {
+function sequenceHref(slug: string, context: { system?: string; all?: string; instructional?: string }) {
+  const search = new URLSearchParams();
+  if (context.system) search.set("system", context.system);
+  if (context.all === "1") search.set("all", "1");
+  if (context.instructional) search.set("instructional", context.instructional);
+  const query = search.toString();
+  return query ? `/techniques/${slug}?${query}` : `/techniques/${slug}`;
+}
+
+export default async function TechniquePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ system?: string; all?: string; instructional?: string }>;
+}) {
   const { slug } = await params;
+  const context = await searchParams;
   const { user, settings } = await readerContext();
   let resolved;
   try {
@@ -24,7 +63,7 @@ export default async function TechniquePage({ params }: { params: Promise<{ slug
     if (error instanceof NotFoundError) notFound();
     throw error;
   }
-  if (resolved.redirectedFrom) redirect(`/techniques/${resolved.technique.slug}`);
+  if (resolved.redirectedFrom) redirect(sequenceHref(resolved.technique.slug, context));
   const technique = resolved.technique;
   const taxonomy = techniqueTaxonomy(technique.id);
   const relations = techniqueRelations(technique.id).filter((item) => item.technique.status === "published" || canWrite(user));
@@ -39,6 +78,24 @@ export default async function TechniquePage({ params }: { params: Promise<{ slug
     groups.set(relation.label, list);
   }
   const recent = canWrite(user) ? searchClasses(user, { pageSize: 8 }).items : [];
+  const publishedOnly = !user || user.role === "viewer";
+  let sequence: { index: number; total: number; previous: { name: string; slug: string } | null; next: { name: string; slug: string } | null } | null = null;
+  if (context.system) {
+    const system = findSystemBySlug(context.system);
+    if (system && (system.status === "active" || canWrite(user))) {
+      sequence = techniqueSequence(user, technique.id, { systemIds: [system.id], homeOnly: context.all !== "1" });
+    }
+  } else if (context.instructional) {
+    const instructional = instructionalBySlug(context.instructional);
+    if (instructional) {
+      const clips = instructionalVideos(instructional.id, publishedOnly);
+      const index = clips.findIndex((clip) => clip.techniqueId === technique.id);
+      if (index >= 0) {
+        const step = (clip: (typeof clips)[number] | undefined) => clip ? { name: clip.techniqueName, slug: clip.techniqueSlug } : null;
+        sequence = { index, total: clips.length, previous: step(clips[index - 1]), next: step(clips[index + 1]) };
+      }
+    }
+  }
 
   return (
     <div className="stack">
@@ -74,11 +131,13 @@ export default async function TechniquePage({ params }: { params: Promise<{ slug
                 <p className="meta">From <Link href={`/instructionals/${primary.instructional_slug}`}>{primary.instructional_name}</Link></p>
               ) : null}
               <VideoPlayer src={`/api/media/videos/${primary.id}`} title={primary.title} notes={primary.notes} />
+              <SequenceNav sequence={sequence} context={context} />
             </>
           ) : (
             <div className="card empty">
               <h2>No video yet</h2>
               <p>Add a demonstration from the technique editor. MP4 and WebM both work.</p>
+              <SequenceNav sequence={sequence} context={context} />
             </div>
           )}
           {videos.length > 1 ? (

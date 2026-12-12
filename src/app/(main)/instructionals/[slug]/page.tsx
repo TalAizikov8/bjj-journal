@@ -36,7 +36,7 @@ export default async function InstructionalPage({ params }: { params: Promise<{ 
           <article key={video.id} className="card stack">
             <div className="spread">
               <div>
-                <div className="meta">{index + 1}. <Link href={`/techniques/${video.techniqueSlug}`}>{video.techniqueName}</Link></div>
+                <div className="meta">{index + 1}. <Link href={`/techniques/${video.techniqueSlug}?instructional=${instructional.slug}`}>{video.techniqueName}</Link></div>
                 <h3>{video.title}</h3>
                 {video.description ? <p>{video.description}</p> : null}
               </div>

@@ -230,6 +230,24 @@ export function searchTechniques(actor: Actor | null, filters: CatalogueFilters)
   return { total, page, pageSize, items };
 }
 
+export function techniqueSequence(actor: Actor | null, techniqueId: string, filters: CatalogueFilters) {
+  const items: { id: string; name: string; slug: string }[] = [];
+  const first = searchTechniques(actor, { ...filters, page: 1, pageSize: 60 });
+  items.push(...first.items);
+  const pages = Math.ceil(first.total / first.pageSize);
+  for (let page = 2; page <= pages; page += 1) {
+    items.push(...searchTechniques(actor, { ...filters, page, pageSize: 60 }).items);
+  }
+  const index = items.findIndex((item) => item.id === techniqueId);
+  if (index < 0) return null;
+  return {
+    index,
+    total: items.length,
+    previous: index > 0 ? { name: items[index - 1].name, slug: items[index - 1].slug } : null,
+    next: index < items.length - 1 ? { name: items[index + 1].name, slug: items[index + 1].slug } : null,
+  };
+}
+
 export function searchClasses(
   actor: Actor | null,
   filters: {

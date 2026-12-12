@@ -1,9 +1,37 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { formatClock } from "@/lib/format";
 
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
+const SPEED_KEY = "bjj-playback-speed";
 const players = new Set<HTMLVideoElement>();
+const speedListeners = new Set<() => void>();
+let playbackSpeed = 1;
+let speedLoaded = false;
+
+function currentSpeed() {
+  if (!speedLoaded && typeof window !== "undefined") {
+    const value = Number(localStorage.getItem(SPEED_KEY));
+    playbackSpeed = SPEEDS.includes(value) ? value : 1;
+    speedLoaded = true;
+  }
+  return playbackSpeed;
+}
+
+function subscribeSpeed(listener: () => void) {
+  speedListeners.add(listener);
+  return () => speedListeners.delete(listener);
+}
+
+function chooseSpeed(next: number) {
+  if (!SPEEDS.includes(next)) return;
+  playbackSpeed = next;
+  speedLoaded = true;
+  localStorage.setItem(SPEED_KEY, String(next));
+  for (const player of players) player.playbackRate = next;
+  for (const listener of speedListeners) listener();
+}
 
 function pauseOthers(current: HTMLVideoElement) {
   for (const player of players) {
@@ -21,7 +49,7 @@ export function VideoPlayer({
   notes: { seconds: number; note: string }[];
 }) {
   const ref = useRef<HTMLVideoElement>(null);
-  const [speed, setSpeed] = useState(1);
+  const speed = useSyncExternalStore(subscribeSpeed, currentSpeed, () => 1);
   const [resume, setResume] = useState<number | null>(null);
   const storageKey = `bjj-play:${src}`;
 
@@ -33,14 +61,23 @@ export function VideoPlayer({
   useEffect(() => {
     const video = ref.current;
     if (!video) return;
+    const apply = () => {
+      video.playbackRate = currentSpeed();
+    };
     players.add(video);
-    const onPlay = () => pauseOthers(video);
+    apply();
+    const onPlay = () => {
+      pauseOthers(video);
+      apply();
+    };
     video.addEventListener("play", onPlay);
+    video.addEventListener("loadedmetadata", apply);
     return () => {
       video.removeEventListener("play", onPlay);
+      video.removeEventListener("loadedmetadata", apply);
       players.delete(video);
     };
-  }, []);
+  }, [src]);
 
   function remember() {
     const video = ref.current;
@@ -70,11 +107,7 @@ export function VideoPlayer({
           <select
             value={speed}
             aria-label="Playback speed"
-            onChange={(event) => {
-              const next = Number(event.target.value);
-              setSpeed(next);
-              if (ref.current) ref.current.playbackRate = next;
-            }}
+            onChange={(event) => chooseSpeed(Number(event.target.value))}
           >
             {[0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3].map((value) => (
               <option key={value} value={value}>{value}×</option>
