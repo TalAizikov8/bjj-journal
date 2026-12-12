@@ -19,6 +19,8 @@ export const techniqueInputSchema = z.object({
   status: z.enum(["draft", "published", "archived"]),
   systemIds: z.array(z.string()).max(40).default([]),
   primarySystemId: z.string().nullable().optional(),
+  /** Order inside each ticked system (1 = first). A missing key keeps the saved order; null clears it. */
+  systemPositions: z.record(z.string(), z.number().int().min(1).max(9999).nullable()).optional(),
   tagNames: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
   relations: z
     .array(

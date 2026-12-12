@@ -15,6 +15,7 @@ import {
   deleteSystem,
   deleteTag,
   reorderSystems,
+  setSeriesOrder,
   updateSystem,
   updateTag,
 } from "../services/taxonomy";
@@ -163,6 +164,19 @@ export async function reorderSystemsAction(ids: string[]): Promise<ActionResult>
     reorderSystems(admin, ids);
     refresh();
     return { ok: true };
+  } catch (error) {
+    return actionError(error);
+  } finally {
+    await persistJournal();
+  }
+}
+
+export async function saveSeriesOrderAction(systemId: string, techniqueIds: string[]): Promise<ActionResult> {
+  try {
+    const admin = await adminContext();
+    setSeriesOrder(admin, String(systemId || ""), Array.isArray(techniqueIds) ? techniqueIds.map(String) : []);
+    refresh();
+    return { ok: true, message: "Order saved." };
   } catch (error) {
     return actionError(error);
   } finally {

@@ -225,8 +225,9 @@ export function techniquesForSystemClass(actor: Actor, systemId: string): ClassT
   const systems = listSystems({ includeArchived: true });
   if (!systems.some((system) => system.id === systemId)) throw new ValidationError("Choose a system.");
   const ids = systemFamilyIds(systemId);
-  const rows = all<{ id: string; name: string; summary: string; system_id: string }>(
-    `SELECT t.id, t.name, t.summary, ts.system_id
+  const rank = new Map(ids.map((id, index) => [id, index]));
+  const rows = all<{ id: string; name: string; summary: string; system_id: string; position: number | null; created_at: string }>(
+    `SELECT t.id, t.name, t.summary, ts.system_id, ts.position, t.created_at
      FROM techniques t
      JOIN technique_systems ts ON ts.technique_id = t.id AND ts.is_primary = 1
      WHERE t.status != 'archived' AND ts.system_id IN (${placeholders(ids.length)})`,
@@ -239,9 +240,17 @@ export function techniquesForSystemClass(actor: Actor, systemId: string): ClassT
       summary: row.summary,
       systemName: systemTrail(systems, row.system_id),
       notes: "",
-      trail: systemTrail(systems, row.system_id),
+      rank: rank.get(row.system_id) ?? 0,
+      position: row.position ?? Number.MAX_SAFE_INTEGER,
+      createdAt: row.created_at,
     }))
-    .sort((left, right) => left.trail.localeCompare(right.trail) || left.name.localeCompare(right.name))
+    .sort(
+      (left, right) =>
+        left.rank - right.rank ||
+        left.position - right.position ||
+        left.createdAt.localeCompare(right.createdAt) ||
+        left.name.localeCompare(right.name),
+    )
     .map((item) => ({
       techniqueId: item.techniqueId,
       name: item.name,

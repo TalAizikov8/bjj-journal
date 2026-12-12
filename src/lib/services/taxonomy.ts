@@ -282,6 +282,33 @@ export function reorderSystems(actor: Actor, ids: string[]) {
   });
 }
 
+export type SeriesTechnique = { id: string; name: string; slug: string; status: string; position: number | null; isPrimary: boolean };
+
+/** Techniques filed directly in one system, in series order: numbered first, then the rest oldest first. */
+export function seriesTechniques(systemId: string): SeriesTechnique[] {
+  return all<{ id: string; name: string; slug: string; status: string; position: number | null; is_primary: number }>(
+    `SELECT t.id, t.name, t.slug, t.status, ts.position, ts.is_primary
+     FROM technique_systems ts JOIN techniques t ON t.id = ts.technique_id
+     WHERE ts.system_id = ? AND t.status != 'archived'
+     ORDER BY ts.position IS NULL, ts.position, t.created_at, t.name COLLATE NOCASE`,
+    [systemId],
+  ).map((row) => ({ id: row.id, name: row.name, slug: row.slug, status: row.status, position: row.position, isPrimary: row.is_primary === 1 }));
+}
+
+/** Numbers a system's techniques 1, 2, 3… in the order given. Techniques left out keep their number. */
+export function setSeriesOrder(actor: Actor, systemId: string, techniqueIds: string[]) {
+  assertAdmin(actor);
+  const system = get<{ id: string; name: string }>("SELECT id, name FROM systems WHERE id = ?", [systemId]);
+  if (!system) throw new ValidationError("That system could not be found.");
+  const ids = [...new Set(techniqueIds.filter(Boolean))];
+  tx(() => {
+    ids.forEach((id, index) => {
+      run("UPDATE technique_systems SET position = ? WHERE system_id = ? AND technique_id = ?", [index + 1, systemId, id]);
+    });
+    audit(actor.id, "system.order", "system", systemId, `Set the technique order in ${system.name}.`, { count: ids.length });
+  });
+}
+
 export function createTag(actor: Actor, name: string, description = "") {
   if (actor.role === "viewer") throw new PermissionError();
   const clean = name.trim();

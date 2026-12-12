@@ -128,12 +128,20 @@ function normalizeLinks(input: TechniqueInput) {
 
 function replaceLinks(techniqueId: string, input: TechniqueInput) {
   const links = normalizeLinks(input);
+  const saved = new Map(
+    all<{ system_id: string; position: number | null }>("SELECT system_id, position FROM technique_systems WHERE technique_id = ?", [
+      techniqueId,
+    ]).map((row) => [row.system_id, row.position]),
+  );
+  const requested = input.systemPositions ?? {};
   run("DELETE FROM technique_systems WHERE technique_id = ?", [techniqueId]);
   for (const systemId of links.systemIds) {
-    run("INSERT INTO technique_systems (technique_id, system_id, is_primary) VALUES (?, ?, ?)", [
+    const position = Object.prototype.hasOwnProperty.call(requested, systemId) ? requested[systemId] ?? null : saved.get(systemId) ?? null;
+    run("INSERT INTO technique_systems (technique_id, system_id, is_primary, position) VALUES (?, ?, ?, ?)", [
       techniqueId,
       systemId,
       systemId === links.primarySystemId ? 1 : 0,
+      position,
     ]);
   }
 }
@@ -148,6 +156,19 @@ function replaceTags(actor: Actor, techniqueId: string, names: string[]) {
 }
 
 function replaceRelations(techniqueId: string, relations: TechniqueInput["relations"]) {
+  // Links are stored on both sides (A -> B and B -> A). The edit form only lists the outgoing rows, so a link the
+  // user removed there must also lose its reverse row, otherwise the public page would still show it.
+  const previousOutgoing = new Set(
+    all<{ target_technique_id: string }>("SELECT target_technique_id FROM technique_relations WHERE source_technique_id = ?", [techniqueId]).map(
+      (row) => row.target_technique_id,
+    ),
+  );
+  const kept = new Set(relations.map((relation) => relation.targetId));
+  for (const targetId of previousOutgoing) {
+    if (!kept.has(targetId)) {
+      run("DELETE FROM technique_relations WHERE source_technique_id = ? AND target_technique_id = ?", [targetId, techniqueId]);
+    }
+  }
   run("DELETE FROM technique_relations WHERE source_technique_id = ?", [techniqueId]);
   const seen = new Set<string>();
   for (const relation of relations) {
@@ -338,8 +359,8 @@ export function permanentlyDeleteTechnique(actor: Actor, id: string) {
 }
 
 export function techniqueTaxonomy(id: string) {
-  const linked = all<{ id: string; name: string; slug: string; is_primary: number }>(
-    `SELECT s.id, s.name, s.slug, ts.is_primary FROM technique_systems ts
+  const linked = all<{ id: string; name: string; slug: string; is_primary: number; position: number | null }>(
+    `SELECT s.id, s.name, s.slug, ts.is_primary, ts.position FROM technique_systems ts
      JOIN systems s ON s.id = ts.system_id WHERE ts.technique_id = ? ORDER BY ts.is_primary DESC, s.name`,
     [id],
   );
@@ -373,7 +394,7 @@ export function techniqueRelations(id: string) {
      ORDER BY t.name COLLATE NOCASE`,
     [id, id, id],
   );
-  return rows.map((row) => {
+  const mapped = rows.map((row) => {
     const outgoing = row.source_technique_id === id;
     const meta = relationMeta(row.relation_type);
     return {
@@ -385,6 +406,37 @@ export function techniqueRelations(id: string) {
       technique: { id: row.other_id, name: row.other_name, slug: row.other_slug, status: row.other_status },
     };
   });
+  return dedupeRelations(mapped);
+}
+
+type RelationView = {
+  id: string;
+  type: string;
+  notes: string;
+  outgoing: boolean;
+  label: string;
+  technique: { id: string; name: string; slug: string; status: string };
+};
+
+/**
+ * One entry per related technique. A link saved on both sides (A -> B and B -> A) is one relationship, so it is
+ * listed once. The entry kept is, in order: an outgoing row (the edit form lists outgoing rows only), then a row
+ * with a specific relation type over the generic "related", then the first row. Notes are kept from whichever row has them.
+ */
+function dedupeRelations(items: RelationView[]) {
+  const score = (item: RelationView) => (item.outgoing ? 2 : 0) + (item.type !== "related" ? 1 : 0);
+  const chosen = new Map<string, RelationView>();
+  for (const item of items) {
+    const current = chosen.get(item.technique.id);
+    if (!current) {
+      chosen.set(item.technique.id, item);
+      continue;
+    }
+    const winner = score(item) > score(current) ? item : current;
+    const loser = winner === item ? current : item;
+    chosen.set(item.technique.id, winner.notes ? winner : { ...winner, notes: loser.notes });
+  }
+  return [...chosen.values()];
 }
 
 export function teachingHistory(id: string, actor: Actor | null) {

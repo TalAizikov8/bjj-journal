@@ -2,8 +2,9 @@ import Link from "next/link";
 import { archiveSystemAction, createSystemAction, deleteSystemAction, deleteTagAction, updateTagAction } from "@/lib/actions/admin";
 import { adminContext } from "@/lib/guard";
 import { one } from "@/lib/query";
+import { SeriesOrderEditor } from "@/components/series-order-editor";
 import { SystemEditorForm } from "@/components/system-editor-form";
-import { ancestorSystems, listSystems, listTags, systemImpact, systemParentChoices, systemTechniqueCount, type SystemRow } from "@/lib/services/taxonomy";
+import { ancestorSystems, listSystems, listTags, seriesTechniques, systemImpact, systemParentChoices, systemTechniqueCount, type SystemRow } from "@/lib/services/taxonomy";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,7 @@ export default async function TaxonomyPage({ searchParams }: { searchParams: Pro
         {ancestors.map((system) => <Link key={system.id} className="chip" href={`/admin/taxonomy?system=${system.id}`}>{system.name}</Link>)}
       </div>
       {current ? <SystemEditor system={current} /> : null}
+      {current ? <SeriesOrder system={current} /> : null}
       <form className="card row" action={async (formData) => { "use server"; await createSystemAction(formData); }}>
         {current ? <input type="hidden" name="parentId" value={current.id} /> : null}
         <input className="input" name="name" placeholder={current ? `New system inside ${current.name}` : "New top-level system"} required aria-label="New system" />
@@ -91,4 +93,10 @@ function SystemEditor({ system }: { system: SystemRow }) {
       </div>
     </section>
   );
+}
+
+function SeriesOrder({ system }: { system: SystemRow }) {
+  const items = seriesTechniques(system.id);
+  if (!items.length) return null;
+  return <SeriesOrderEditor key={`${system.id}:${items.map((item) => `${item.id}.${item.position ?? ""}`).join(",")}`} systemId={system.id} systemName={system.name} items={items} />;
 }

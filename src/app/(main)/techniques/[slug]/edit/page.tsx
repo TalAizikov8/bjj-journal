@@ -62,6 +62,7 @@ export default async function EditTechniquePage({ params }: { params: Promise<{ 
           status: technique.status,
           systemIds: taxonomy.systems.map((item) => item.id),
           primarySystemId: taxonomy.systems.find((item) => item.is_primary)?.id || "",
+          systemPositions: Object.fromEntries(taxonomy.systems.map((item) => [item.id, item.position ? String(item.position) : ""])),
           tagNames: taxonomy.tags.map((item) => item.name).join(", "),
           relations: relations.map((item) => ({ targetId: item.technique.id, type: item.type, notes: item.notes })),
         }}

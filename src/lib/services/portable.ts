@@ -165,7 +165,13 @@ export function importPortable(actor: Actor, raw: unknown) {
         report.skipped += 1;
         continue;
       }
-      run("INSERT INTO technique_systems (technique_id, system_id, is_primary) VALUES (?, ?, ?)", [techniqueId, systemId, Number(row.is_primary) ? 1 : 0]);
+      const position = Number(row.position);
+      run("INSERT INTO technique_systems (technique_id, system_id, is_primary, position) VALUES (?, ?, ?, ?)", [
+        techniqueId,
+        systemId,
+        Number(row.is_primary) ? 1 : 0,
+        Number.isInteger(position) && position > 0 ? position : null,
+      ]);
       report.inserted += 1;
     }
     const legacyCategories = asRows((bundle as { categories?: unknown }).categories);

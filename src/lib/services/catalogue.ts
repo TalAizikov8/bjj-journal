@@ -10,6 +10,11 @@ export type CatalogueFilters = {
   q?: string;
   systemIds?: string[];
   homeOnly?: boolean;
+  /**
+   * Series order: systems in tree order (the shelf itself first). When set, techniques sort by the
+   * earliest of these systems they are filed in, then by their position there, then oldest first.
+   */
+  orderSystemIds?: string[];
   gi?: string[];
   types?: string[];
   difficulties?: string[];
@@ -37,6 +42,8 @@ export type TechniqueCard = {
   taughtCount: number;
   lastTaught: string | null;
   coverMediaId: string | null;
+  /** Position inside the first orderSystemIds system, when the listing asked for series order. */
+  position: number | null;
 };
 
 function writer(actor: Actor | null) {
@@ -172,6 +179,22 @@ export function searchTechniques(actor: Actor | null, filters: CatalogueFilters)
               ? "COALESCE(taught.taught_count, 0) DESC, t.name COLLATE NOCASE ASC"
               : "t.created_at DESC";
 
+  const orderIds = filters.orderSystemIds?.filter(Boolean) ?? [];
+  const orderParams: Array<string | number | null> = [];
+  let orderSql = order;
+  let positionSql = "NULL";
+  if (orderIds.length) {
+    const rank = orderIds.map(() => "WHEN ? THEN ?").join(" ");
+    orderSql = `(SELECT MIN((CASE ts.system_id ${rank} END) * 100000 + COALESCE(ts.position, 99999))
+        FROM technique_systems ts WHERE ts.technique_id = t.id AND ts.system_id IN (${placeholders(orderIds.length)})) IS NULL,
+      (SELECT MIN((CASE ts.system_id ${rank} END) * 100000 + COALESCE(ts.position, 99999))
+        FROM technique_systems ts WHERE ts.technique_id = t.id AND ts.system_id IN (${placeholders(orderIds.length)})),
+      t.created_at ASC, t.name COLLATE NOCASE ASC`;
+    const rankParams = orderIds.flatMap((id, index) => [id, index]);
+    orderParams.push(...rankParams, ...orderIds, ...rankParams, ...orderIds);
+    positionSql = "(SELECT ts.position FROM technique_systems ts WHERE ts.technique_id = t.id AND ts.system_id = ?)";
+  }
+
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
   const from = `
     FROM techniques t
@@ -201,14 +224,16 @@ export function searchTechniques(actor: Actor | null, filters: CatalogueFilters)
     taught_count: number | null;
     last_taught: string | null;
     system_id: string | null;
+    series_position: number | null;
   }>(
     `SELECT t.id, t.name, t.slug, t.summary, t.gi_status, t.difficulty, t.status, t.is_example, t.technique_types, t.cover_media_id,
             COALESCE(taught.taught_count, 0) AS taught_count, taught.last_taught,
-            (SELECT s.id FROM technique_systems ts JOIN systems s ON s.id = ts.system_id WHERE ts.technique_id = t.id AND ts.is_primary = 1 LIMIT 1) AS system_id
+            (SELECT s.id FROM technique_systems ts JOIN systems s ON s.id = ts.system_id WHERE ts.technique_id = t.id AND ts.is_primary = 1 LIMIT 1) AS system_id,
+            ${positionSql} AS series_position
      ${from}
-     ORDER BY ${order}
+     ORDER BY ${orderSql}
      LIMIT ? OFFSET ?`,
-    [...params, pageSize, (page - 1) * pageSize],
+    [...(orderIds.length ? [orderIds[0]] : []), ...params, ...orderParams, pageSize, (page - 1) * pageSize],
   );
 
   const systems = listSystems({ includeArchived: true });
@@ -226,6 +251,7 @@ export function searchTechniques(actor: Actor | null, filters: CatalogueFilters)
     taughtCount: Number(row.taught_count || 0),
     lastTaught: row.last_taught,
     coverMediaId: row.cover_media_id,
+    position: row.series_position ?? null,
   }));
   return { total, page, pageSize, items };
 }

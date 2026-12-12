@@ -43,9 +43,9 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
           </div>
         ) : null}
       </header>
-      {item.description ? <p className="lead">{item.description}</p> : null}
-      {item.objectives ? <section className="card"><div className="kicker">Objectives</div><p>{item.objectives}</p></section> : null}
-      {item.warmupNotes ? <section className="card"><div className="kicker">Warm-up</div><p>{item.warmupNotes}</p></section> : null}
+      {item.description ? <p className="lead" style={{ whiteSpace: "pre-line", maxWidth: "80ch" }}>{item.description}</p> : null}
+      {item.objectives ? <section className="card"><div className="kicker">Objectives</div><p style={{ whiteSpace: "pre-line" }}>{item.objectives}</p></section> : null}
+      {item.warmupNotes ? <section className="card"><div className="kicker">Warm-up</div><p style={{ whiteSpace: "pre-line" }}>{item.warmupNotes}</p></section> : null}
       <section className="stack">
         <div className="spread"><h2>Techniques in teaching order</h2><span className="meta">{techniques.length}</span></div>
         {techniques.length === 0 ? <div className="card empty"><p>Nothing is attached yet.</p>{editable ? <Link className="btn btn-primary" href={`/classes/${id}/edit`}>Choose from the library</Link> : null}</div> : (
@@ -63,7 +63,7 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
           }))} />
         )}
       </section>
-      {editable && item.notes ? <section className="card"><div className="kicker">Private notes</div><p>{item.notes}</p></section> : null}
+      {editable && item.notes ? <section className="card"><div className="kicker">Private notes</div><p style={{ whiteSpace: "pre-line" }}>{item.notes}</p></section> : null}
       {editable && item.reflections ? <section className="card"><div className="kicker">After class</div><p>{item.reflections}</p></section> : null}
       <div className="spread">
         {neighbors.previous ? <Link href={`/classes/${neighbors.previous.id}`}>Previous · {neighbors.previous.title}</Link> : <span />}

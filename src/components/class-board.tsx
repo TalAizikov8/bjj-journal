@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { classNotesAction, removeFromClassAction, reorderClassAction } from "@/lib/actions/content";
+import { parseClassNote } from "@/lib/class-note";
 import { VideoPlayer } from "./video-player";
 
 type Clip = { id: string; title: string; notes: { seconds: number; note: string }[] };
@@ -257,7 +258,7 @@ function ClassTechnique({
               onNotes(event.target.value);
             }} />
           </label>
-        ) : item.notes ? <p><strong>This class: </strong>{item.notes}</p> : null}
+        ) : item.notes ? <ClassNoteView notes={item.notes} /> : null}
         {canEdit ? (
           <div className="row">
             <button className="btn btn-ghost btn-small" type="button" onClick={() => onMove(index, -1)} aria-label={`Move ${item.name} up`}>Up</button>
@@ -285,5 +286,22 @@ function ClassTechnique({
         )}
       </div>
     </article>
+  );
+}
+
+function ClassNoteView({ notes }: { notes: string }) {
+  const note = parseClassNote(notes);
+  if (!note.heading) return <>{note.body.map((line, index) => <p key={index}><strong>{index === 0 ? "This class: " : ""}</strong>{line}</p>)}</>;
+  return (
+    <div className="stack class-note">
+      <div className="kicker">{note.heading}</div>
+      {note.lead.map((line, index) => <p key={index}>{line}</p>)}
+      {note.points.length ? (
+        <>
+          <strong>Coaching points</strong>
+          <ul>{note.points.map((point, index) => <li key={index}>{point}</li>)}</ul>
+        </>
+      ) : null}
+    </div>
   );
 }
