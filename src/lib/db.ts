@@ -220,6 +220,24 @@ function migrate(db: DatabaseSync) {
       throw error;
     }
   }
+  if (current.version < 9) {
+    // One-off: the Float Passing (Leg Pummeling) lesson plan. Matches techniques by slug; never overwrites a class.
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const created = seedPlannedClasses(db);
+      db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)").run(9, new Date().toISOString());
+      db.exec("COMMIT");
+      if (created) console.info(`planned classes: ${created} created`);
+      markJournalDirty();
+    } catch (error) {
+      try {
+        db.exec("ROLLBACK");
+      } catch {
+        // The transaction may already be closed.
+      }
+      throw error;
+    }
+  }
 }
 
 export function getDb() {

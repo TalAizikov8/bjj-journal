@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { newId, nowIso } from "./slug";
 
 /**
- * Two lesson plans on Half Guard Retention, taught from the published techniques.
+ * Lesson plans taught from the published techniques: two on Half Guard Retention, one on Float Passing.
  * Each block's first note line is its time range and title; the rest is the explanation and coaching points,
  * written from the technique records. Techniques are matched by slug, so a journal without them is left alone.
  * A class is created once (by id); an existing class is never overwritten.
@@ -40,6 +40,15 @@ const WEEK_TWO_RUN_SHEET = [
   "6:28–6:37 · Recovering from a reverse underhook: back step recovery and over the head recovery.",
   "6:37–6:45 · Positional sparring: top starts already past the legs; bottom wins with a late escape back to guard.",
   "Extras if time allows: reverse underhook mount entry, butterfly hook and reverse tight waist, UnderOver defense.",
+].join("\n");
+
+const FLOAT_RUN_SHEET = [
+  "Run sheet",
+  "6:45–6:52 · Warm-up drill: getting to the float start position.",
+  "6:52–7:04 · The two basic pommels: inside pommel pass and outside pommel pass.",
+  "7:04–7:14 · When they react: cross knee pommel, front pommel and cross foot pommel.",
+  "7:14–7:22 · When they frame or recover: pommel to knee cut, and the hand-assisted finish.",
+  "7:22–7:30 · Positional sparring: start from the float start position. The passer tries to pommel through; the bottom player wins by recovering guard.",
 ].join("\n");
 
 export const PLANNED_CLASSES: PlannedClass[] = [
@@ -293,6 +302,109 @@ Coaching points:
 • Forearm catches their forehead; pull your knee to your chest and across to your far shoulder to swipe their head across.
 • If they pass your legs, do not bridge with your hands out. Hand to their shoulder, forearm inside their jaw, elbow inside their elbow.
 • They do not control your head and shoulders yet. Recover before they do.`,
+      },
+    ],
+  },
+  {
+    id: "float-passing-leg-pummeling",
+    title: "Float Passing: Leg Pummeling",
+    classDate: "2026-12-14",
+    startTime: "18:45",
+    endTime: "19:30",
+    classType: "nogi",
+    description: `Float passing (pommel passing) from Danaher's "New Wave Jiu Jitsu: No Gi Guard Passing". Get to the float start position, then pass with the pommel that matches their reaction: inside or outside pommel, the cross knee, cross foot and front pommels, the switch to a knee cut when they frame, and the hand-assisted finish when they bring their legs back in. Each technique below has its highlight video; watch it, then drill it.\n\n${FLOAT_RUN_SHEET}`,
+    objectives:
+      "Get to the float start position safely: separate their feet, get the lead foot inside, stuff the pushing foot, and crash the centre with the hands above the shoulder line.\nKeep the pommel leg light, and take the inside with the foot first, then the knee.\nLet their reaction choose the pommel: inside foot when the leg stays put, front pommel when they lift or extend it, cross foot when they are strong and their knees feel like cement.\nFinish every pommel the same way: knee on belly, close the door on 50-50 when they lift you, then go forward to mount or side control.",
+    warmupNotes:
+      "6:45–6:52. Partner drill on getting to the float start position. The bottom partner starts with the feet together, then adds a pushing foot on the passer's knee, thigh or hip. The passer separates the feet, steps the lead foot inside, stuffs the pushing foot (hand on the knee, hand on the shin) and steps through to crash the centre. Swap roles halfway.",
+    notes:
+      "Positional sparring, 7:22–7:30: start from standing over the guard or from the float start position. The passer wins by passing to side control, knee on belly or mount; the bottom player wins by recovering guard, standing up or entering a leg entanglement. If time runs short, move the cross foot pommel to the extras and keep the sparring time.",
+    techniques: [
+      {
+        slug: "getting-to-the-start-position",
+        notes: `6:45–6:52 · Warm-up drill: getting to the start position
+Pommel passing begins from a fixed start position: one foot inside their legs, one outside, both hands crashed in above the shoulder line, chest floating over their hips. You use it when you cannot get an angle and decide to go up the centre.
+Coaching points:
+• Lead foot inside is the first job. If both of their feet are already inside your legs, do not float: that is a gift for ashi garami.
+• Separate their feet before you step in. Never crash the centre while their feet are together.
+• Stuff a pushing foot with one hand on the knee and one on the shin or ankle, then step forward past it. Do not just push it down and stay where you are, or it springs back.
+• Keep your hands above the shoulder line, or they lock shoulder crunches on you.`,
+      },
+      {
+        slug: "inside-pommel-pass",
+        notes: `6:52–7:04 · Block 2 of 5 · Inside pommel pass
+The basic pommel. Your inside leg is the heavy base leg that lets you float; your outside leg is the pommel leg, which carries no weight and is light and agile, so it is easy to pull up and take the inside position.
+Coaching points:
+• Keep the pommel leg unweighted, or it is slow to pull up.
+• Pommel the outside foot inside so the shoelaces go inside their foot, even if their knee already has the inside.
+• Foot first, then knee: straighten the leg and rise by extending the inside leg, so your knee also takes the inside.
+• Press their knee to the mat with your inside knee, pommel your foot across their stomach and drop into knee on belly.
+• When they push or lift you over their shoulders toward 50-50, close the door, then step forward to mount or either side control.`,
+      },
+      {
+        slug: "outside-pommel-pass",
+        notes: `6:52–7:04 · Block 2 of 5 · Outside pommel pass
+Use this when you cannot get the inside position with the knee. Once you are outside both of their knees and pushing, they lose the knee-to-body connection almost every guard needs.
+Coaching points:
+• Pommel your foot to the inside but keep your knee outside.
+• Rise with a strong body, bring your knee across to the outside of their knee, and push their knees across to expose the outside of the knee.
+• Sit your hips and hamstring on top of their knee so they cannot use their legs. Push across first, do not just sit.
+• Keep your foot inside so they cannot hit a mangled ashi garami.
+• Drop, bring your foot forward into knee on belly, close the door on 50-50 if they lift you, and go forward.`,
+      },
+      {
+        slug: "cross-knee-pommel",
+        notes: `7:04–7:14 · Block 3 of 5 · Cross knee pommel
+The instructor's favourite way to pass from a foot-pommeling position. It is the outside exposure again, but your foot does the pushing instead of your buttocks.
+Coaching points:
+• Start position, foot stuffed, centre crashed, foot to the inside.
+• Rise and use your knee to expose the outside of their knee before the foot goes on.
+• Pommel your foot across and put the shoelaces on the outside of their knee.
+• As they try to put you back in guard, push across their knee and settle down.
+• They lift you: never come up. Take the foot, close the door on 50-50, then knee to the armpit, second knee to the armpit, and finish on top.`,
+      },
+      {
+        slug: "front-pommel",
+        notes: `7:04–7:14 · Block 3 of 5 · Front pommel
+A simple dilemma: once they work out the inside-foot pommel, they lift or extend their leg to deny it, and that reaction opens the front pommel.
+Coaching points:
+• Their leg stays put: take the inside foot (Inside Pommel Pass). They extend or lift it: pommel the other way.
+• As their knee leaves their chest, space opens. Pommel your foot around the front of their hip.
+• Lean forward, not back, once the foot is in front.
+• They eject you toward 50-50: close the door and settle into top position.
+• Do not force the inside foot after they have extended the leg.`,
+      },
+      {
+        slug: "cross-foot-pommel",
+        notes: `7:04–7:14 · Block 3 of 5 · Cross foot pommel
+For a strong opponent who puts hands on your upper body and whose knees feel like cement. The goal is to open the gap between their knee and their chest.
+Coaching points:
+• Same start position: crash the centre, one foot inside, one outside.
+• If you cannot extend their leg with your usual foot, take the opposite foot across and extend their leg back.
+• Pommel your foot in front of them with the foot on their hip line, and push on the hips high from the movement.
+• Bring your body weight forward and slip out to the side.
+• They go 50-50: close the door and settle into knee on belly, side control or mount.`,
+      },
+      {
+        slug: "pommel-to-knee-cut",
+        notes: `7:14–7:22 · Block 4 of 5 · Pommel to knee cut (1 of 2)
+The pommel series so far ignored their arms because your hands were above their shoulders. Strong opponents will bench press your torso or push on your knee to put you back in guard. Then change.
+Coaching points:
+• When their hands go on your upper body, palm one hand in over their shoulder to under the armpit.
+• Instead of taking the inside foot, reach wide for the floor with the other foot, pull yourself along the mat, and whip your knee across from hip to hip.
+• Anchor with your head over their chest and the opposite shoulder. If your head floats back, you go for a ride.
+• When they push you back, switch your hips and pass. The anchor alone is not enough.
+• Against a push on the knee: keep your knee on the mat, not high, turn it in as they push, and place your other foot as the anchor.`,
+      },
+      {
+        slug: "finishing-a-pommel-pass-alternate-method",
+        notes: `7:14–7:22 · Block 4 of 5 · Finishing when they bring the legs back (2 of 2)
+In live rounds the finish is often not clean: as you go across, they bump and bring their legs back in to recover guard. Use a hand.
+Coaching points:
+• Post a hand on the knee and ankle (the shin) on either side so they cannot connect knee and elbow.
+• Put your head below their knee so the outside leg cannot hook over. If your head is higher than the knee, they can always hook.
+• If they have a strong frame and you cannot get your head down, punch through.
+• Pull them in and finish the pass. It does not have to look pretty.`,
       },
     ],
   },
