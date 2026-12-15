@@ -10,7 +10,7 @@ import { searchClasses, techniqueSequence } from "@/lib/services/catalogue";
 import { labelFor } from "@/lib/settings";
 import { listImages, listVideos } from "@/lib/services/media";
 import { instructionalBySlug, instructionalVideos } from "@/lib/services/instructionals";
-import { findSystemBySlug } from "@/lib/services/taxonomy";
+import { findSystemBySlug, systemFamilyIds } from "@/lib/services/taxonomy";
 import { difficultyLabel, requireVisibleTechnique, teachingHistory, techniqueRelations, techniqueTaxonomy, typeLabels } from "@/lib/services/techniques";
 import { NotFoundError } from "@/lib/errors";
 
@@ -83,7 +83,12 @@ export default async function TechniquePage({
   if (context.system) {
     const system = findSystemBySlug(context.system);
     if (system && (system.status === "active" || canWrite(user))) {
-      sequence = techniqueSequence(user, technique.id, { systemIds: [system.id], homeOnly: context.all !== "1" });
+      const homeOnly = context.all !== "1";
+      sequence = techniqueSequence(user, technique.id, {
+        systemIds: [system.id],
+        homeOnly,
+        orderSystemIds: homeOnly ? [system.id] : systemFamilyIds(system.id),
+      });
     }
   } else if (context.instructional) {
     const instructional = instructionalBySlug(context.instructional);

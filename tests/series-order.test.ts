@@ -4,7 +4,7 @@ import path from "path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { all, get, resetDbForTests } from "../src/lib/db";
-import { searchTechniques } from "../src/lib/services/catalogue";
+import { searchTechniques, techniqueSequence } from "../src/lib/services/catalogue";
 import { createSystem, seedTaxonomyIfEmpty, seriesTechniques, setSeriesOrder, systemFamilyIds } from "../src/lib/services/taxonomy";
 import { createTechnique, techniqueTaxonomy, updateTechnique } from "../src/lib/services/techniques";
 import { authenticate, createFirstAdmin } from "../src/lib/services/users";
@@ -85,6 +85,17 @@ test("a series lists numbered techniques first, in order, then the rest oldest f
     ["Follow-Ups", 3],
     ["Unification", 4],
   ]);
+
+  const filters = { systemIds: [series], homeOnly: true, orderSystemIds: [series] };
+  const first = techniqueSequence(admin, extra.id, filters);
+  expect(first).toMatchObject({ index: 0, total: 4, previous: null, next: { name: "The Knee Lever", slug: lever.slug } });
+  const middle = techniqueSequence(admin, followUps.id, filters);
+  expect(middle).toMatchObject({
+    index: 2,
+    total: 4,
+    previous: { name: "The Knee Lever", slug: lever.slug },
+    next: { name: "Unification", slug: unification.slug },
+  });
 });
 
 test("an existing journal gains the order column without losing links, and the published series are numbered", () => {
