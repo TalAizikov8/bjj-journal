@@ -7,6 +7,8 @@ import { logoutAction } from "@/lib/actions/auth";
 import { Logo } from "@/components/logo";
 import type { Actor } from "@/lib/types";
 
+const SIDEBAR_LINKS = [{ href: "/games", label: "Ecological Games", icon: "games" }] as const;
+
 const LINKS = [
   { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
   { href: "/classes", label: "Classes & Library", icon: "classes" },
@@ -47,6 +49,18 @@ export function Shell({
         </Link>
         <nav className="nav" aria-label="Primary">
           {LINKS.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className={active(link.href) ? "nav-link active" : "nav-link"}
+              aria-label={link.label}
+              data-label={link.label}
+            >
+              <Mark name={link.icon} />
+              <span>{link.label}</span>
+            </Link>
+          ))}
+          {SIDEBAR_LINKS.map((link) => (
             <Link
               key={link.href}
               href={link.href}
@@ -122,6 +136,7 @@ export function Shell({
         <div className="drawer" onClick={() => setMenu(false)}>
           <nav onClick={(event) => event.stopPropagation()}>
             <strong>More</strong>
+            <Link href="/games">Ecological Games</Link>
             {user?.role === "admin" ? <Link href="/admin">Admin / Settings</Link> : null}
             {user ? <Link href="/account">Your account</Link> : <Link href="/login">Sign in</Link>}
             {user ? (
@@ -138,7 +153,7 @@ export function Shell({
   );
 }
 
-function Mark({ name }: { name: "dashboard" | "classes" | "systems" | "instructionals" | "techniques" | "admin" | "collapse" | "expand" | "more" }) {
+function Mark({ name }: { name: "dashboard" | "classes" | "systems" | "instructionals" | "techniques" | "games" | "admin" | "collapse" | "expand" | "more" }) {
   const common = {
     width: 18,
     height: 18,
@@ -157,6 +172,16 @@ function Mark({ name }: { name: "dashboard" | "classes" | "systems" | "instructi
         <rect x="13.5" y="3.5" width="7" height="7" rx="1.6" />
         <rect x="3.5" y="13.5" width="7" height="7" rx="1.6" />
         <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" />
+      </svg>
+    );
+  }
+  if (name === "games") {
+    return (
+      <svg {...common}>
+        <rect x="3.5" y="3.5" width="17" height="17" rx="3" />
+        <circle cx="8.5" cy="8.5" r="1.2" />
+        <circle cx="15.5" cy="15.5" r="1.2" />
+        <circle cx="12" cy="12" r="1.2" />
       </svg>
     );
   }

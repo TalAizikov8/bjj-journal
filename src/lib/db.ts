@@ -238,6 +238,24 @@ function migrate(db: DatabaseSync) {
       throw error;
     }
   }
+  if (current.version < 10) {
+    // One-off: the two Body Lock Passing lesson plans. Matches techniques by slug; never overwrites a class.
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const created = seedPlannedClasses(db);
+      db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)").run(10, new Date().toISOString());
+      db.exec("COMMIT");
+      if (created) console.info(`planned classes: ${created} created`);
+      markJournalDirty();
+    } catch (error) {
+      try {
+        db.exec("ROLLBACK");
+      } catch {
+        // The transaction may already be closed.
+      }
+      throw error;
+    }
+  }
 }
 
 export function getDb() {

@@ -4,6 +4,8 @@ import { ClassBoard } from "@/components/class-board";
 import { archiveClassAction, deleteClassAction, duplicateClassAction } from "@/lib/actions/content";
 import { canWrite, readerContext } from "@/lib/guard";
 import { formatClassDate } from "@/lib/format";
+import { GameLinks } from "@/components/game-links";
+import { gamesForClass } from "@/lib/games";
 import { classInstructors, classTechniques, classTypeLabel, getClass, neighborClasses, relatedClasses } from "@/lib/services/classes";
 
 export const dynamic = "force-dynamic";
@@ -63,6 +65,7 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
           }))} />
         )}
       </section>
+      <GameLinks games={gamesForClass(id)} title="Ecological games for this class" />
       {editable && item.notes ? <section className="card"><div className="kicker">Private notes</div><p style={{ whiteSpace: "pre-line" }}>{item.notes}</p></section> : null}
       {editable && item.reflections ? <section className="card"><div className="kicker">After class</div><p>{item.reflections}</p></section> : null}
       <div className="spread">

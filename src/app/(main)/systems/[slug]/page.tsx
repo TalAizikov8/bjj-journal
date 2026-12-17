@@ -4,6 +4,8 @@ import { readerContext } from "@/lib/guard";
 import { searchTechniques } from "@/lib/services/catalogue";
 import { ancestorSystems, findSystemBySlug, listSystems, systemFamilyIds, systemTechniqueCount } from "@/lib/services/taxonomy";
 import { labelFor } from "@/lib/settings";
+import { GameLinks } from "@/components/game-links";
+import { gamesForShelf } from "@/lib/games";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +71,7 @@ export default async function SystemPage({
           </div>
         </section>
       ) : null}
+      <GameLinks games={gamesForShelf(system.slug)} title={`Ecological games for ${system.name}`} />
       <section className="stack">
         <div className="spread">
           <div>

@@ -64,6 +64,8 @@ test("the planned classes have the agreed schedule and no technique twice in one
     ["Half Guard Retention 1: Recovering From Butterfly Half", "2026-12-14", "18:00", "18:45"],
     ["Half Guard Retention 2: Knee Levers, Late Escapes and the Reverse Underhook", "2026-12-21", "18:00", "18:45"],
     ["Float Passing: Leg Pummeling", "2026-12-14", "18:45", "19:30"],
+    ["Body Lock Passing 1: Getting the Body Lock and Passing", "2026-12-21", "18:45", "19:30"],
+    ["Body Lock Passing 2: Follow-Ups, Tight Waist and Side Body Lock", "2026-12-28", "18:45", "19:30"],
   ]);
   for (const plan of PLANNED_CLASSES) {
     const slugs = plan.techniques.map((item) => item.slug);
@@ -81,7 +83,7 @@ test("the planned classes have the agreed schedule and no technique twice in one
 test("a fresh journal with no techniques gets no empty classes, and the migration is recorded", () => {
   getDb();
   expect(all("SELECT id FROM classes")).toHaveLength(0);
-  expect(get<{ version: number }>("SELECT MAX(version) AS version FROM schema_migrations")?.version).toBe(9);
+  expect(get<{ version: number }>("SELECT MAX(version) AS version FROM schema_migrations")?.version).toBe(10);
 });
 
 test("seeding creates every planned class in order, once, from the techniques that exist", async () => {
@@ -109,7 +111,7 @@ test("migration 8 seeds an older journal on open and leaves an edited class alon
   resetDbForTests(file);
   getDb();
   expect(all("SELECT id FROM classes")).toHaveLength(PLANNED_CLASSES.length);
-  expect(get<{ version: number }>("SELECT MAX(version) AS version FROM schema_migrations")?.version).toBe(9);
+  expect(get<{ version: number }>("SELECT MAX(version) AS version FROM schema_migrations")?.version).toBe(10);
   run("UPDATE classes SET title = 'Renamed' WHERE id = ?", [PLANNED_CLASSES[0].id]);
   expect(seedPlannedClasses(getDb())).toBe(0);
   expect(getClass(PLANNED_CLASSES[0].id)?.title).toBe("Renamed");
@@ -136,13 +138,13 @@ test("migration 9 adds the float passing class to a journal that already has the
   await createAllTechniques();
   expect(seedPlannedClasses(getDb(), PLANNED_CLASSES.slice(0, 2))).toBe(2);
   run("DELETE FROM classes WHERE id = ?", [PLANNED_CLASSES[2].id]);
-  run("DELETE FROM schema_migrations WHERE version = 9");
+  run("DELETE FROM schema_migrations WHERE version >= 9");
   resetDbForTests(file);
   getDb();
   const float = getClass(PLANNED_CLASSES[2].id);
   expect(float?.title).toBe("Float Passing: Leg Pummeling");
   expect(float?.startTime).toBe("18:45");
   expect(float?.endTime).toBe("19:30");
-  expect(all("SELECT id FROM classes")).toHaveLength(3);
+  expect(all("SELECT id FROM classes")).toHaveLength(PLANNED_CLASSES.length);
   expect(classInstructors(PLANNED_CLASSES[2].id).map((item) => item.label)).toEqual(["Tal"]);
 });

@@ -13,6 +13,8 @@ import { instructionalBySlug, instructionalVideos } from "@/lib/services/instruc
 import { findSystemBySlug, systemFamilyIds } from "@/lib/services/taxonomy";
 import { difficultyLabel, requireVisibleTechnique, teachingHistory, techniqueRelations, techniqueTaxonomy, typeLabels } from "@/lib/services/techniques";
 import { NotFoundError } from "@/lib/errors";
+import { GameLinks } from "@/components/game-links";
+import { gamesForTechnique } from "@/lib/games";
 
 function SequenceNav({
   sequence,
@@ -186,6 +188,7 @@ export default async function TechniquePage({
               {items.map((item) => <p key={item.id}><Link href={`/techniques/${item.technique.slug}`}>{item.technique.name}</Link>{item.notes ? <span className="meta"> · {item.notes}</span> : null}</p>)}
             </section>
           ))}
+          <GameLinks games={gamesForTechnique(technique.slug)} />
           <section className="card">
             <div className="kicker">Taught in</div>
             {history.length === 0 ? <p className="meta">Not attached to a class yet.</p> : history.map((row) => (

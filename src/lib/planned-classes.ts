@@ -2,7 +2,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { newId, nowIso } from "./slug";
 
 /**
- * Lesson plans taught from the published techniques: two on Half Guard Retention, one on Float Passing.
+ * Lesson plans taught from the published techniques: two on Half Guard Retention, one on Float Passing,
+ * and two on Body Lock Passing built around ecological games.
  * Each block's first note line is its time range and title; the rest is the explanation and coaching points,
  * written from the technique records. Techniques are matched by slug, so a journal without them is left alone.
  * A class is created once (by id); an existing class is never overwritten.
@@ -49,6 +50,28 @@ const FLOAT_RUN_SHEET = [
   "7:04–7:14 · When they react: cross knee pommel, front pommel and cross foot pommel.",
   "7:14–7:22 · When they frame or recover: pommel to knee cut, and the hand-assisted finish.",
   "7:22–7:30 · Positional sparring: start from the float start position. The passer tries to pommel through; the bottom player wins by recovering guard.",
+].join("\n");
+
+const BODY_LOCK_ONE_RUN_SHEET = [
+  "Run sheet",
+  "6:45–6:50 · Show: getting to a front body lock, then the hierarchy of body lock positions.",
+  "6:50–6:57 · Game 1: Win the Waist (getting the body lock).",
+  "6:57–7:05 · Show: inside and outside penetration, head position and pull, arm position and hand grip.",
+  "7:05–7:10 · Game 1 again, now using the entries just shown.",
+  "7:10–7:18 · Show: the step over, knee drive, double shin and leg scissor methods.",
+  "7:18–7:25 · Game 2: Climb the Hierarchy (passing from the body lock).",
+  "7:25–7:30 · Final game: Feet Back In, body lock passing against live retention.",
+].join("\n");
+
+const BODY_LOCK_TWO_RUN_SHEET = [
+  "Run sheet",
+  "6:45–6:50 · Review game: Climb the Hierarchy from Part 1.",
+  "6:50–6:58 · Show: when the basic pass stalls, the shoelace, knee cut and kick out methods.",
+  "6:58–7:05 · Game 1: Land Flush (finishing the pass without a back step, stepping over to mount).",
+  "7:05–7:11 · Show: the high hip scissor, from the leg scissor and from double shin, and lumbar lock to high lock.",
+  "7:11–7:16 · Game 2: High Hip or Low Knee.",
+  "7:16–7:22 · Show: switching between body lock and tight waist, the switching tight waist, and the side body lock.",
+  "7:22–7:30 · Final game: Outside the Knee, side body lock passing against live defence.",
 ].join("\n");
 
 export const PLANNED_CLASSES: PlannedClass[] = [
@@ -405,6 +428,290 @@ Coaching points:
 • Put your head below their knee so the outside leg cannot hook over. If your head is higher than the knee, they can always hook.
 • If they have a strong frame and you cannot get your head down, punch through.
 • Pull them in and finish the pass. It does not have to look pretty.`,
+      },
+    ],
+  },
+  {
+    id: "body-lock-passing-1-getting-and-passing",
+    title: "Body Lock Passing 1: Getting the Body Lock and Passing",
+    classDate: "2026-12-21",
+    startTime: "18:45",
+    endTime: "19:30",
+    classType: "nogi",
+    description: `Part 1 of 2 on body lock passing, from Danaher's "New Wave Jiu Jitsu: No Gi Guard Passing". Make the waist available and lock the front body lock, then work up the hierarchy of body lock positions and pass with the step over, knee drive, double shin and leg scissor. The class is built around ecological games: each group of techniques is shown briefly with its highlight video, then played live as a game with goals for both players. It ends with a game instead of plain positional sparring. The games are on the Ecological Games page: /games.
+
+${BODY_LOCK_ONE_RUN_SHEET}`,
+    objectives:
+      `Create waist exposure before trying to lock: force a hand to the mat, pull an elbow wide or get a pull-back reaction.
+Enter with a knee inside their feet when you can, so you only have to fight one leg, and use the outside entry when you cannot.
+Lock with the forehead on the inside of a shoulder, off line, pushing with the head while the arms pull them in.
+Climb the hierarchy: from both feet inside, to one foot in, to only a knee in front, to no knees in front.`,
+    warmupNotes:
+      `6:45–6:50. No separate warm-up: start with the two ideas the games are built on. Show getting to a front body lock (creating waist exposure) and the hierarchy of body lock positions, with their highlight videos, then go straight into the first game.`,
+    notes:
+      `Games, in order: Win the Waist (/games/win-the-waist), Climb the Hierarchy (/games/climb-the-hierarchy), and the final game Feet Back In (/games/feet-back-in). Not in this class: the follow-ups when the basic pass stalls, the high hip scissor, the tight waist and the side body lock. They are in Part 2 on Mon Dec 28. If time runs short, cut the second round of Win the Waist and keep the final game.`,
+    techniques: [
+      {
+        slug: "getting-to-a-front-body-lock-creating-waist-exposure",
+        notes: `6:45–6:50 · Show (1 of 2): getting to a front body lock
+You cannot body lock someone whose elbows are tight to their hips, so first make the waist available, then go straight in to your grips. Played in the Win the Waist game.
+Coaching points:
+• Force one or both of their hands to the mat, pull an elbow out wide, or make them react by pulling back.
+• A collar tie can force a hand down. Giving them an arm to work with can open the waist too.
+• A forearm on the calf, or shoving both hands to the mat behind them, also exposes the waist.
+• Once the waist is exposed, go straight in. Do not pause and let the elbows come back.`,
+      },
+      {
+        slug: "the-hierarchy-of-body-lock-positions",
+        notes: `6:45–6:50 · Show (2 of 2): the hierarchy of body lock positions
+Body lock positions are ranked by how much of their legs you still have to fight. The games use this ladder as the score. Played in the Climb the Hierarchy game.
+Coaching points:
+• Least desirable: both of their feet inside your legs.
+• Better: one foot in, then a foot across your hip so only a knee is in front.
+• Most desirable: the side body lock, where no knees are in front of you.
+• Always try to work up the hierarchy, never settle for a lower rung.`,
+      },
+      {
+        slug: "inside-penetration",
+        notes: `6:57–7:05 · Show: entries and the lock (1 of 4) · Inside penetration
+Getting your knee between their feet means you only have to fight one leg. Played in the Win the Waist game.
+Coaching points:
+• Separate their feet first, with a front snap or by posting and straightening, then drive in.
+• From the knees, put your weight on one knee, bring the other over the top onto their ankles and drive.
+• As they recover, turn the knee over and put it inside.
+• Inside is the first choice; go outside only when you cannot get the knee in.`,
+      },
+      {
+        slug: "outside-penetration",
+        notes: `6:57–7:05 · Show: entries and the lock (2 of 4) · Outside penetration
+When you cannot get your knee inside, enter from the outside and go straight to a grip around the waist. Played in the Win the Waist game.
+Coaching points:
+• Change levels with hand position and pressure to get a hand on the mat.
+• Go straight in to a good grip around the waist.
+• Double shoulder check: foot up, shove both shoulders so their hands go to the mat behind them, second leg up, and pull them into place.
+• Keep moving forward; do not stop on the outside with no grip.`,
+      },
+      {
+        slug: "head-position-and-pull",
+        notes: `6:57–7:05 · Show: entries and the lock (3 of 4) · Head position and pull
+The head does the pushing and the arms do the pulling, so their shoulders go down toward the mat. Played in both games.
+Coaching points:
+• Forehead, not the crown, on the inside of one of their front shoulders, off line.
+• Push with the head while pulling them to you with your arms.
+• When you have to chase, put your knee to their tailbone to kill the sumi gaeshi.
+• Keep the head there through the pass; if it comes off, they sit up.`,
+      },
+      {
+        slug: "arm-position-and-hand-grip",
+        notes: `6:57–7:05 · Show: entries and the lock (4 of 4) · Arm position and hand grip
+Pick the lock and grip that fit your arms and the position. Played in the Win the Waist game.
+Coaching points:
+• Centre lock, or long arm / short arm lock: elbow deep, tighter hip control, head locked inside their shoulder.
+• Grips from wide to tight: ten-finger, palm to palm, wrist to wrist.
+• With wrist problems, lock with the long arm palm up and the other hand out to the side, or use an underhand lock.
+• Lock tight around the waist, not up on the ribs, so their hips cannot slide out.`,
+      },
+      {
+        slug: "the-step-over-method",
+        notes: `7:10–7:18 · Show: passing from the body lock (1 of 4) · Step over method
+From a body lock against both butterfly hooks, clear the far hook and step over the knee. Played in the Climb the Hierarchy game.
+Coaching points:
+• Pull them in with head position.
+• Negate the far butterfly hook with a staggered sprawl: one knee down, one up.
+• Slip your elbow inside their knee, bring the knee forward and step over their knee.
+• Switch your head to face the other way and move your elbow up to the armpit.`,
+      },
+      {
+        slug: "the-knee-drive-method",
+        notes: `7:10–7:18 · Show: passing from the body lock (2 of 4) · Knee drive method
+When you have an inside knee, or they take a leg over your back or threaten closed guard, cut through instead of stepping over. Played in the Climb the Hierarchy game.
+Coaching points:
+• Do not step over: put your knee up on the inside so it is higher than their hip.
+• Switch your head across and cut through.
+• Fake a step over on one side to get the reaction, then knee drive on the other.
+• Keep the lock tight so they cannot square back up.`,
+      },
+      {
+        slug: "the-double-shin-method",
+        notes: `7:10–7:18 · Show: passing from the body lock (3 of 4) · Double shin method
+Trap one of their shins between both of your thighs so they have no hook on you. Played in the Climb the Hierarchy game.
+Coaching points:
+• Take their butterfly hook off your shin and bring your knee in to pin their foot.
+• Kick the trail leg back so both of your thighs trap one of their shins.
+• Stay connected through the lock, and put your elbow on their thigh.
+• Step over the leg, switch your head, scissor your legs, knee to the tailbone, then cut their frames and pass.`,
+      },
+      {
+        slug: "the-leg-scissor-method",
+        notes: `7:10–7:18 · Show: passing from the body lock (4 of 4) · Leg scissor method
+The most used front body lock pass, from a body lock with both of their feet inside. Played in the Climb the Hierarchy game and the final game.
+Coaching points:
+• Sprawl with one knee high and one low, lower their knee and step over, then switch your head.
+• If they hook your leg, do not pommel it out: turn your knees toward theirs and walk their knee down with your knee.
+• Hook the trail leg back, scissor your legs, knee out.
+• Second knee to their tailbone and pass.`,
+      },
+    ],
+  },
+  {
+    id: "body-lock-passing-2-follow-ups-and-side-body-lock",
+    title: "Body Lock Passing 2: Follow-Ups, Tight Waist and Side Body Lock",
+    classDate: "2026-12-28",
+    startTime: "18:45",
+    endTime: "19:30",
+    classType: "nogi",
+    description: `Part 2 of 2 on body lock passing, from Danaher's "New Wave Jiu Jitsu: No Gi Guard Passing". What to do when the basic pass stalls: the shoelace, knee cut and kick out methods, finishing without a back step and stepping over to mount, the high hip scissor, then the tight waist and the side body lock. As in Part 1, each group of techniques is shown briefly with its highlight video and then played as an ecological game. It ends with a side body lock game instead of plain positional sparring. The games are on the Ecological Games page: /games.
+
+${BODY_LOCK_TWO_RUN_SHEET}`,
+    objectives:
+      `Read why the pass stalled: full half guard, a knee that stays in front, or a sticky butterfly hook, and pick the shoelace, knee cut or kick out.
+Finish every pass the same way: trail leg scissoring through, head forward, pelvis flush, knee at the tailbone, never a back step.
+Use the high hip scissor when you cannot lower their knee: make your own hip higher and surf over.
+Treat the body lock and tight waist as one system, and climb to the side body lock, where no knees are in front of you.`,
+    warmupNotes:
+      `6:45–6:50. Review game: Climb the Hierarchy (/games/climb-the-hierarchy), from Part 1. Start in a front body lock with both of their feet inside; the passer works up the ladder, the guard player puts feet back in. 2-minute rounds, swap roles halfway.`,
+    notes:
+      `Games, in order: Climb the Hierarchy as the review (/games/climb-the-hierarchy), Land Flush (/games/land-flush), High Hip or Low Knee (/games/high-hip-or-low-knee), and the final game Outside the Knee (/games/outside-the-knee). Lock or Tight Waist (/games/lock-or-tight-waist) is the extra if time allows. If time runs short, shorten the review game and keep the final game.`,
+    techniques: [
+      {
+        slug: "the-shoelace-method",
+        notes: `6:50–6:58 · Show: when the basic pass stalls (1 of 3) · Shoelace method
+When they switch from half butterfly to a full half guard and the leg scissor will not work. Shown before the Land Flush game.
+Coaching points:
+• Sprawl down their body and switch your head to the inside.
+• Slide your foot inside their thigh, shoelaces over their leg, and hold them with that foot.
+• Drop your knee to the mat and kick the leg out with a foot on their knee, toes pointed.
+• Feet to your buttocks, knee to the tailbone and pass.`,
+      },
+      {
+        slug: "the-knee-cut-method",
+        notes: `6:50–6:58 · Show: when the basic pass stalls (2 of 3) · Knee cut method
+When you cannot step over their knee because it stays in front, often with their other leg on your back. Shown before the Land Flush game.
+Coaching points:
+• Keep your knee in front, bring your head forward and tripod with your knee at their buttocks.
+• Pass the higher knee through the gap across the front of their knee, and sit to a hip.
+• Switch your head to the other side and square up, your knee chasing their tailbone.
+• Cut their frames and pin.`,
+      },
+      {
+        slug: "the-kick-out-method",
+        notes: `6:50–6:58 · Show: when the basic pass stalls (3 of 3) · Kick out method
+When they keep the butterfly hook, cover your elbows and try to sweep you after your step over. Played in the Land Flush game.
+Coaching points:
+• Trust the body lock and keep your hips square to the mat.
+• They have to put a foot on the floor to push: look in the direction of the sweep, throw your body across, hop and come down.
+• Switch your head, feet to buttocks, knee to the tailbone by their hip.
+• Then finish the pass.`,
+      },
+      {
+        slug: "avoiding-the-back-step",
+        notes: `6:58–7:05 · Game: Land Flush (1 of 2) · Avoiding the back step
+The most common body lock passing error. In Land Flush, a back step counts as a loss for the passer, even if they stay on top.
+Coaching points:
+• The error: after the lead leg steps over, the trail leg steps back with the hips up, and any bridge rolls you over because your hands are locked.
+• Instead scissor the trail leg through.
+• Bring your head forward to their shoulder and land with your pelvis flush to the mat, knee at their tailbone.
+• Against a sticky butterfly hook, sit through toward their head, never toward their legs.`,
+      },
+      {
+        slug: "stepping-over-to-mount-from-a-body-lock-pass",
+        notes: `6:58–7:05 · Game: Land Flush (2 of 2) · Stepping over to mount
+As you complete a high hip body lock pass, step straight over into mount. A harder option in the Land Flush game.
+Coaching points:
+• It adds four points to the three for the pass.
+• As they shrimp and frame, their knees turn toward you and drop: step over their body and switch your head across.
+• Head over their shoulder, not in front of their bicep.
+• Unlock your hands as you step, tuck your feet under their body and post wide so they cannot bridge you.`,
+      },
+      {
+        slug: "the-high-hip-scissor-method",
+        notes: `7:05–7:11 · Show: going over the knee (1 of 3) · High hip scissor method
+The second philosophy of body lock passing: instead of lowering their knee, make your own hip higher. Played in High Hip or Low Knee.
+Coaching points:
+• Keep your body high, knee to their tailbone, and hook their thigh.
+• Move your head across and push off their leg to surf over the knee.
+• Land across with your knee at their tailbone.
+• The lead leg steps over; keep the trail leg back to the buttocks and scissor it past their hook.`,
+      },
+      {
+        slug: "high-hip-scissor-from-double-shin",
+        notes: `7:05–7:11 · Show: going over the knee (2 of 3) · High hip scissor from double shin
+The high hip scissor starting from the double shin trap. Played in High Hip or Low Knee.
+Coaching points:
+• From double shin: knee in, scissor the other leg back so both legs are across one of their shins.
+• Go high hip with your hamstring over their knee.
+• Float by bringing your head forward, push their knee out of the way with the lead leg, pass the trail leg and put your knee at the tailbone.
+• For the float, move your chin from one shoulder line to the other.`,
+      },
+      {
+        slug: "lumbar-lock-to-high-lock",
+        notes: `7:05–7:11 · Show: going over the knee (3 of 3) · Lumbar lock to high lock
+Use two body locks in turn as you pass. Allowed in the High Hip or Low Knee game.
+Coaching points:
+• Start with the lumbar lock, which controls their hips, and pass over their knee with it.
+• Wait for an opening, punch an arm through and switch to a high lock under their armpits, around the upper back and neck.
+• The high lock controls the shoulder line and elbows and cannot be broken by their hips going back.
+• From the high lock you can pass on either side.`,
+      },
+      {
+        slug: "switching-between-body-lock-and-tight-waist",
+        notes: `7:16–7:22 · Show: tight waist and side body lock (1 of 6) · Switching between body lock and tight waist
+The body lock and tight waist are one system. Each is better for a different job.
+Coaching points:
+• The body lock is best for pulling them in, putting them down and stopping them standing.
+• The tight waist gives extra base and makes passing their knee easier.
+• If you cannot get over their knee, unlock and put your elbow inside their knee, then step over.
+• Open your hands to post or strip a hand, and go back to the lock when it helps.`,
+      },
+      {
+        slug: "the-switching-tight-waist",
+        notes: `7:16–7:22 · Show: tight waist and side body lock (2 of 6) · The switching tight waist
+Use the tight waist to threaten both sides.
+Coaching points:
+• After the step over and head switch, they curl for an elbow escape and their shoulders come off the mat.
+• Pass your second hand through and switch your long arm to the other side.
+• Flatten them, hand inside strong, and step over.
+• With head and hand controlling their hips you can pass left, middle or right.`,
+      },
+      {
+        slug: "countering-a-forward-shift",
+        notes: `7:16–7:22 · Show: tight waist and side body lock (3 of 6) · Countering a forward shift
+When they forward shift to get back to a seated position, turn it into a side body lock. Played in the final game, Outside the Knee.
+Coaching points:
+• Do not hold on to the front body lock.
+• Unlock and use your forearm to sweep their knees by, so your chest sits on the outside of their knee.
+• Sweep your knee behind theirs so they cannot bring it back.
+• Put the other leg up, get your tight waist and lock a side body lock, which is better than the front body lock.`,
+      },
+      {
+        slug: "entering-a-side-body-lock",
+        notes: `7:16–7:22 · Show: tight waist and side body lock (4 of 6) · Entering a side body lock
+A side body lock means neither of their knees is around you and the outside of their knee is exposed while you lock their hips. Played in Outside the Knee.
+Coaching points:
+• From butterfly, post inside their knees, push one knee down, pop up and knee slide under it, then lock.
+• Or sweep your outside knee to rush their knee to the centre line, elbows down, head on their shoulder, and lock.
+• Or shuck the knee by with a forearm.
+• Or throw by from standing.`,
+      },
+      {
+        slug: "side-body-lock-leg-riding",
+        notes: `7:16–7:22 · Show: tight waist and side body lock (5 of 6) · Side body lock leg riding
+From a side body lock, stay over their legs and ride them so their guard is useless. Played in Outside the Knee.
+Coaching points:
+• Do not run to the back: stay over their legs.
+• Knee sweep your outside knee into the crook of their knee so they cannot bring it back inside.
+• Step over their legs, then relax.
+• Pull your back leg over their legs and windshield wiper them, keeping the lock. Take your time.`,
+      },
+      {
+        slug: "passing-from-a-side-body-lock",
+        notes: `7:16–7:22 · Show: tight waist and side body lock (6 of 6) · Passing from a side body lock
+Finishing the pass from the side body lock when they perch on an elbow. Played in Outside the Knee.
+Coaching points:
+• Do not drive at the hand: push to the side and force them to an elbow.
+• If you cannot reach their forearm, unlock, feed it from the other hand and drive their shoulder to the mat, then elevate.
+• With their arm pinned, step your knee, step over and lift the arm to mount.
+• If they have no hook, walk your foot above their knee.`,
       },
     ],
   },
