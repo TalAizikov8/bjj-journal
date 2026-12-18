@@ -43,20 +43,30 @@ export function VideoPlayer({
   src,
   title,
   notes,
+  autoPlay = false,
+  onEnded,
 }: {
   src: string;
   title: string;
   notes: { seconds: number; note: string }[];
+  autoPlay?: boolean;
+  onEnded?: () => void;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const speed = useSyncExternalStore(subscribeSpeed, currentSpeed, () => 1);
   const [resume, setResume] = useState<number | null>(null);
   const storageKey = `bjj-play:${src}`;
+  const endedRef = useRef(onEnded);
+  endedRef.current = onEnded;
 
   useEffect(() => {
+    if (autoPlay) {
+      setResume(null);
+      return;
+    }
     const saved = Number(localStorage.getItem(storageKey) || 0);
     if (saved > 5) setResume(saved);
-  }, [storageKey]);
+  }, [storageKey, autoPlay]);
 
   useEffect(() => {
     const video = ref.current;
@@ -64,20 +74,30 @@ export function VideoPlayer({
     const apply = () => {
       video.playbackRate = currentSpeed();
     };
+    const startIfNeeded = () => {
+      apply();
+      if (!autoPlay) return;
+      video.currentTime = 0;
+      void video.play().catch(() => {});
+    };
     players.add(video);
     apply();
     const onPlay = () => {
       pauseOthers(video);
       apply();
     };
+    const handleEnded = () => endedRef.current?.();
     video.addEventListener("play", onPlay);
-    video.addEventListener("loadedmetadata", apply);
+    video.addEventListener("loadedmetadata", startIfNeeded);
+    video.addEventListener("ended", handleEnded);
+    if (autoPlay && video.readyState >= 1) startIfNeeded();
     return () => {
       video.removeEventListener("play", onPlay);
-      video.removeEventListener("loadedmetadata", apply);
+      video.removeEventListener("loadedmetadata", startIfNeeded);
+      video.removeEventListener("ended", handleEnded);
       players.delete(video);
     };
-  }, [src]);
+  }, [src, autoPlay]);
 
   function remember() {
     const video = ref.current;

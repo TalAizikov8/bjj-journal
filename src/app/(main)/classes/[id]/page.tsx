@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ClassBoard } from "@/components/class-board";
+import { ClassLoopPlayer } from "@/components/class-loop-player";
 import { archiveClassAction, deleteClassAction, duplicateClassAction } from "@/lib/actions/content";
 import { canWrite, readerContext } from "@/lib/guard";
 import { formatClassDate } from "@/lib/format";
@@ -48,6 +49,18 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
       {item.description ? <p className="lead" style={{ whiteSpace: "pre-line", maxWidth: "80ch" }}>{item.description}</p> : null}
       {item.objectives ? <section className="card"><div className="kicker">Objectives</div><p style={{ whiteSpace: "pre-line" }}>{item.objectives}</p></section> : null}
       {item.warmupNotes ? <section className="card"><div className="kicker">Warm-up</div><p style={{ whiteSpace: "pre-line" }}>{item.warmupNotes}</p></section> : null}
+      {user?.role === "admin" ? (
+        <ClassLoopPlayer
+          clips={techniques
+            .filter((technique) => !technique.hidden && technique.videos[0])
+            .map((technique) => ({
+              techniqueId: technique.techniqueId,
+              name: technique.name,
+              videoId: technique.videos[0].id,
+              videoTitle: technique.videos[0].title,
+            }))}
+        />
+      ) : null}
       <section className="stack">
         <div className="spread"><h2>Techniques in teaching order</h2><span className="meta">{techniques.length}</span></div>
         {techniques.length === 0 ? <div className="card empty"><p>Nothing is attached yet.</p>{editable ? <Link className="btn btn-primary" href={`/classes/${id}/edit`}>Choose from the library</Link> : null}</div> : (
